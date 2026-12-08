@@ -278,9 +278,9 @@ export default function MemoryModal({
                 </div>
               ) : (
                 <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                  {chatMessages.map((msg) => (
+                  {chatMessages.map((msg, idx) => (
                     <div
-                      key={msg.id}
+                      key={`${msg.id}-${idx}`}
                       className={`p-3 rounded-xl border text-xs leading-relaxed ${
                         msg.sender === "user"
                           ? "bg-[#252836] border-white/10 text-white ml-6"
@@ -303,8 +303,8 @@ export default function MemoryModal({
                   <p className="text-xs text-white/45">अभी कोई सेशन लॉग दर्ज नहीं है।</p>
                 ) : (
                   <div className="divide-y divide-white/5 border border-white/10 rounded-2xl bg-[#11131A] overflow-hidden">
-                    {sessionLogs.slice(0, 10).map((log) => (
-                      <div key={log.id} className="p-3 text-xs space-y-1">
+                    {sessionLogs.slice(0, 10).map((log, idx) => (
+                      <div key={`${log.id}-${idx}`} className="p-3 text-xs space-y-1">
                         <div className="flex items-center justify-between text-white/55 tabular-nums">
                           <span>शुरू: {formatDateTimeHindi(log.startedAt)}</span>
                           <span>{log.messageCount} संदेश</span>

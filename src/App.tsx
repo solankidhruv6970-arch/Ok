@@ -76,6 +76,16 @@ import { APP_VERSION_INFO } from "./version";
 import { useAppUpdate } from "./services/updateService";
 import { buildLiveWsUrl, isNativeApp } from "./utils/apiUrl";
 
+let messageSeqCounter = 0;
+
+function createUniqueMessageId(sender: "user" | "zoya"): string {
+  messageSeqCounter += 1;
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${Date.now()}-${messageSeqCounter}-${crypto.randomUUID().slice(0, 8)}-${sender}`;
+  }
+  return `${Date.now()}-${messageSeqCounter}-${Math.random().toString(36).slice(2, 8)}-${sender}`;
+}
+
 export default function App() {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
@@ -138,7 +148,19 @@ CRITICAL HUMAN-LIKE RULES:
     try {
       const saved = localStorage.getItem("zoya_chat_history");
       if (saved) {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          const seenIds = new Set<string>();
+          return parsed.map((m: any) => {
+            const sender = m?.sender === "user" ? "user" : "zoya";
+            let id = typeof m?.id === "string" && m.id.trim() ? m.id : createUniqueMessageId(sender);
+            if (seenIds.has(id)) {
+              id = createUniqueMessageId(sender);
+            }
+            seenIds.add(id);
+            return { ...m, id, sender };
+          });
+        }
       }
     } catch (e) {
       console.warn("Failed to parse chat history:", e);
@@ -749,7 +771,7 @@ CRITICAL HUMAN-LIKE RULES:
 
       setMessages((prev) => [
         ...prev,
-        { id: Date.now().toString(), sender: "user", text: finalTranscript, timestamp: Date.now() },
+        { id: createUniqueMessageId("user"), sender: "user", text: finalTranscript, timestamp: Date.now() },
       ]);
 
       if (isSessionActive && liveSessionRef.current) {
@@ -769,7 +791,7 @@ CRITICAL HUMAN-LIKE RULES:
           setMessages((prev) => [
             ...prev,
             {
-              id: Date.now().toString() + "-z",
+              id: createUniqueMessageId("zoya"),
               sender: "zoya",
               text: responseText,
               timestamp: Date.now(),
@@ -802,7 +824,7 @@ CRITICAL HUMAN-LIKE RULES:
         setMessages((prev) => [
           ...prev,
           {
-            id: Date.now().toString() + "-z",
+            id: createUniqueMessageId("zoya"),
             sender: "zoya",
             text: responseText,
             timestamp: Date.now(),
@@ -872,7 +894,7 @@ CRITICAL HUMAN-LIKE RULES:
         setMessages((prev) => [
           ...prev,
           {
-            id: Date.now().toString() + "-z",
+            id: createUniqueMessageId("zoya"),
             sender: "zoya",
             text: responseText,
             timestamp: Date.now(),
@@ -985,7 +1007,7 @@ CRITICAL HUMAN-LIKE RULES:
       session.onMessage = (sender, text) => {
         setMessages((prev) => [
           ...prev,
-          { id: Date.now().toString() + "-" + sender, sender, text, timestamp: Date.now() },
+          { id: createUniqueMessageId(sender), sender, text, timestamp: Date.now() },
         ]);
         if (activeSessionLogIdRef.current) {
           updateSessionLog(activeSessionLogIdRef.current, {
