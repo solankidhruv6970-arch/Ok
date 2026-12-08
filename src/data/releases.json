@@ -1,5 +1,39 @@
 [
   {
+    "version": "v2.7.17",
+    "build": "2026.12.08.18-4bd7861a",
+    "date": "December 8, 2026",
+    "time": "05:44 PM IST",
+    "title": "Automated Release & Live Synchronization Update",
+    "badge": "Latest Live 🚀",
+    "channel": "Production Release",
+    "whatsNew": [
+      {
+        "title": "Automated Version Engine",
+        "description": "Automatically increments the release version to v2.7.17 whenever source files are updated.",
+        "icon": "🚀",
+        "tag": "Auto-Build"
+      },
+      {
+        "title": "Clean Minimal UI",
+        "description": "Streamlined main screen kept fast and distraction-free without cluttered overlays.",
+        "icon": "✨",
+        "tag": "UI/UX"
+      },
+      {
+        "title": "Instant Live Updates",
+        "description": "Detect and apply newly deployed versions immediately using Check for Updates in Specification.",
+        "icon": "🔄",
+        "tag": "Live"
+      }
+    ],
+    "changes": [
+      "Automated version increment to v2.7.17 on code build",
+      "Build timestamp updated to 05:44 PM IST on December 8, 2026",
+      "Content hash generated: 4bd7861a"
+    ]
+  },
+  {
     "version": "v2.7.16",
     "build": "2026.12.08.17-555779ba",
     "date": "December 8, 2026",

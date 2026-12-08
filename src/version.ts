@@ -41,12 +41,12 @@ export interface VersionInfo {
 }
 
 export const APP_VERSION_INFO: VersionInfo = {
-  "version": "v2.7.16",
-  "buildNumber": "2026.12.08.17-555779ba",
-  "commitHash": "555779ba",
-  "buildTimestamp": "2026-12-08T11:47:30.565Z",
+  "version": "v2.7.17",
+  "buildNumber": "2026.12.08.18-4bd7861a",
+  "commitHash": "4bd7861a",
+  "buildTimestamp": "2026-12-08T12:14:04.652Z",
   "lastUpdatedDate": "December 8, 2026",
-  "lastUpdatedTime": "05:17 PM IST",
+  "lastUpdatedTime": "05:44 PM IST",
   "releaseTitle": "Automated Release & Live Synchronization Update",
   "badge": "Latest Live 🚀",
   "channel": "Production Release",
@@ -54,7 +54,7 @@ export const APP_VERSION_INFO: VersionInfo = {
   "whatsNew": [
     {
       "title": "Automated Version Engine",
-      "description": "Automatically increments the release version to v2.7.16 whenever source files are updated.",
+      "description": "Automatically increments the release version to v2.7.17 whenever source files are updated.",
       "icon": "🚀",
       "tag": "Auto-Build"
     },
@@ -110,6 +110,18 @@ export const APP_VERSION_INFO: VersionInfo = {
     }
   ],
   "versionHistory": [
+    {
+      "version": "v2.7.17",
+      "build": "2026.12.08.18-4bd7861a",
+      "date": "December 8, 2026",
+      "time": "05:44 PM IST",
+      "title": "Automated Release & Live Synchronization Update",
+      "changes": [
+        "Automated version increment to v2.7.17 on code build",
+        "Build timestamp updated to 05:44 PM IST on December 8, 2026",
+        "Content hash generated: 4bd7861a"
+      ]
+    },
     {
       "version": "v2.7.16",
       "build": "2026.12.08.17-555779ba",

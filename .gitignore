@@ -13,4 +13,4 @@ android/local.properties
 assets/aistudio/
 public/assets/aistudio/
 android/app/src/main/assets/public/
-
+release-apk/
