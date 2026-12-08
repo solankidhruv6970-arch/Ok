@@ -1,11 +1,80 @@
-<div align="center">
+# Your Virtual Companion (Zoya)
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+A dark, neon-accented, installable Progressive Web App (PWA) and Android APK voice companion powered by real-time bidirectional Gemini Live audio streaming, text chat, and text-to-speech.
 
-  <h1>Built with AI Studio</h2>
+## Architecture & Gemini Models
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+- **Frontend:** React, Vite, TypeScript, Tailwind CSS (`Rajdhani` + `Share Tech Mono`), `motion`, `lucide-react`, and `vite-plugin-pwa`.
+- **Android Native Bridge:** Capacitor 8 (`com.zoya.virtualcompanion`) with native microphone audio capture permissions (`RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`), dark `#0A0C10` system UI, and adaptive launcher icons.
+- **Backend (`server.ts`):** Express server + `ws` WebSocket bridge (`/api/live-ws`) that keeps `GEMINI_API_KEY` strictly on the server (with optional standalone direct Gemini API fallback in APK mode when a key is entered in Settings).
+- **Gemini Models:**
+  - **Live Bidirectional Audio (`v1beta`):** `gemini-3.8-live`
+  - **Text Chat & Streaming SSE:** `gemini-4-hydrogen`
+  - **Text-to-Speech (`v1beta`):** `gemini-3.8-flash-lite-tts` (`Kore` & `Aoede` female voices)
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Features
 
-</div>
+- **Real-Time Voice Companion:** Full-duplex 16kHz microphone capture & 24kHz PCM audio playback with voice activity detection and conversational barge-in.
+- **3D Atom Visualizer:** Reactive neon orb and orbital rings reflecting Idle, Listening, Replying, Speaking, and Reconnecting states.
+- **Voice Selection & Preview:** Choose between `Kore (मोहिनी)` and `Aoede (सुरीली)` with instant audio preview playback.
+- **Topic & Script Focus:** Set custom conversation topics, roleplay scenarios, or notes that dynamically steer the active session.
+- **Voice Browser Actions:** Open YouTube, Spotify, Google Search, arbitrary websites, and stage two-step verified WhatsApp Web drafts.
+- **Session-Synced Video Background:** Upload a custom video wallpaper persisted locally and synchronized to active voice sessions.
+- **Automated Versioning & Live Updates:** Deterministic build metadata generation with one-click update detection in **Specification**.
+
+## Setup & Scripts
+
+1. Configure `GEMINI_API_KEY` in your environment secrets (or copy `.env.example` to `.env`).
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+3. Start development server on port `3000`:
+   ```bash
+   npm run dev
+   ```
+4. Build web bundle & sync Android project:
+   ```bash
+   npm run cap:sync
+   ```
+5. Build APK locally (requires Android Studio / JDK 21 + Android SDK):
+   ```bash
+   npm run apk:build
+   ```
+
+## GitHub Push & Automatic Cloud APK Build (GitHub Actions)
+
+This repository includes a preconfigured GitHub Actions workflow (`.github/workflows/build-apk.yml`) that builds `Your-Virtual-Companion-Zoya.apk` automatically in the cloud — no Android Studio installation required on your computer.
+
+1. Create a new empty repository on [GitHub](https://github.com/new).
+2. Push this project to your GitHub repository:
+   ```bash
+   git branch -M main
+   git remote add origin https://github.com/<YOUR_USERNAME>/<YOUR_REPO>.git
+   git push -u origin main
+   ```
+3. Open your GitHub repository → **Actions** tab → select the **Build Android APK** workflow run.
+4. Once complete, scroll down to **Artifacts** and download **Your-Virtual-Companion-Zoya-APK** (unzip and install `Your-Virtual-Companion-Zoya.apk` on your Android phone).
+5. *(Optional)* To attach the APK directly as a GitHub Release download, push a version tag:
+   ```bash
+   git tag v1.0.0
+   git push origin v1.0.0
+   ```
+
+### Configuring the Android APK After Install
+
+Inside the installed Android APK, tap the **Settings (gear)** icon → **Personalised / Your API Key**:
+- **Option A — Standalone Mode:** Paste your own Gemini API key directly in Settings to connect straight to Gemini Live & TTS from your phone.
+- **Option B — Hosted Server Mode:** Enter your deployed backend **Server URL** (or set GitHub repository variable `VITE_API_BASE_URL` before the Actions build) so the APK connects through your hosted Express server without exposing an API key on the device.
+
+## Browser PWA Install Guide
+
+### Android (Chrome)
+1. Open the app URL in **Google Chrome** on your Android device.
+2. Tap **Settings** (gear icon) → **Install App** if prompted directly, or open the Chrome menu (`⋮`) in the top-right corner.
+3. Tap **Install app** or **Add to Home screen**.
+
+### iPhone / iPad (Safari)
+1. Open the app URL in **Safari**.
+2. Tap the **Share** button in the Safari toolbar.
+3. Scroll down and tap **Add to Home Screen**.
