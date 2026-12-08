@@ -631,6 +631,7 @@ Weave naturally into your thoughts in your own sweet, casual speaking style.`;
 
 // Route WebSocket upgrades for Live API
 server.on("upgrade", (request, socket, head) => {
+  socket.on("error", () => {});
   const { pathname } = new URL(request.url || "", `http://${request.headers.host || "localhost"}`);
   if (pathname === "/api/live-ws") {
     wss.handleUpgrade(request, socket, head, (ws) => {

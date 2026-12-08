@@ -10,5 +10,7 @@ coverage/
 *.keystore
 android/local.properties
 .aistudio/
+assets/aistudio/
 public/assets/aistudio/
+android/app/src/main/assets/public/
 

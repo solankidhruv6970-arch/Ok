@@ -46,6 +46,7 @@ jobs:
           fi
           echo "Using sdkmanager: $SDKMANAGER"
           set +o pipefail
+          mkdir -p "$SDK_DIR/licenses"
           yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
           set -o pipefail
           "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
@@ -63,7 +64,12 @@ jobs:
             ${{ runner.os }}-gradle-
 
       - name: Install dependencies
-        run: npm ci || npm install
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
 
       - name: Type-check web source
         run: npm run lint

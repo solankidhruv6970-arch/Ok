@@ -1,8 +1,13 @@
 const fs = require('fs');
+const path = require('path');
 const sharp = require('sharp');
 
 async function buildIcons() {
-  const svgBuffer = fs.readFileSync('public/icon.svg');
+  const iconPath = path.join('public', 'icon.svg');
+  if (!fs.existsSync(iconPath)) {
+    throw new Error(`Missing required source icon: ${iconPath}`);
+  }
+  const svgBuffer = fs.readFileSync(iconPath);
 
   // 192x192
   await sharp(svgBuffer)
@@ -38,7 +43,6 @@ async function buildIcons() {
   console.log('Successfully generated all PWA icons!');
 
   // Android launcher & splash assets (if Capacitor android/ exists)
-  const path = require('path');
   const androidResDir = path.join('android', 'app', 'src', 'main', 'res');
   if (fs.existsSync(androidResDir)) {
     const densities = [
@@ -94,12 +98,12 @@ async function buildIcons() {
       if (!fs.existsSync(splashPath)) continue;
 
       const meta = await sharp(splashPath).metadata();
-      const w = meta.width || 480;
-      const h = meta.height || 320;
-      const logoSize = Math.round(Math.min(w, h) * 0.36);
+      const w = Math.max(64, meta.width || 480);
+      const h = Math.max(64, meta.height || 320);
+      const logoSize = Math.max(16, Math.round(Math.min(w, h) * 0.36));
       const logoPng = await sharp(svgBuffer).resize(logoSize, logoSize).png().toBuffer();
 
-      await sharp({
+      const outBuffer = await sharp({
         create: {
           width: w,
           height: h,
@@ -109,7 +113,9 @@ async function buildIcons() {
       })
         .composite([{ input: logoPng, gravity: 'center' }])
         .png()
-        .toFile(splashPath);
+        .toBuffer();
+
+      fs.writeFileSync(splashPath, outBuffer);
     }
 
     console.log('Successfully generated all Android launcher icons & dark splash screens!');

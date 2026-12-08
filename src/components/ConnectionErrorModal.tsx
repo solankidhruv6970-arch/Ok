@@ -2,7 +2,6 @@ import React from "react";
 import { motion } from "motion/react";
 import { AlertCircle, RefreshCw, MessageSquare, Key, Settings } from "lucide-react";
 import { isNativeApp } from "../utils/apiUrl";
-import { isNativeApp } from "../utils/apiUrl";
 
 interface ConnectionErrorModalProps {
   error: {

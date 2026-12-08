@@ -8,7 +8,7 @@ import {
   PendingWhatsAppVerification,
 } from "./voiceActions";
 
-// Cache backend server capability detection by serverUrl
+// Cache confirmed backend server capability by serverUrl
 let cachedServerBridgeKey: string | null = null;
 let cachedServerBridgeAvailable: boolean | null = null;
 
@@ -18,13 +18,13 @@ async function isServerLiveBridgeAvailable(serverUrl?: string): Promise<boolean>
     return false;
   }
 
-  if (cachedServerBridgeKey === healthUrl && cachedServerBridgeAvailable !== null) {
-    return cachedServerBridgeAvailable;
+  if (cachedServerBridgeKey === healthUrl && cachedServerBridgeAvailable === true) {
+    return true;
   }
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2500);
+    const timer = setTimeout(() => controller.abort(), 5000);
     const res = await fetch(healthUrl, {
       method: "GET",
       cache: "no-store",
@@ -33,26 +33,24 @@ async function isServerLiveBridgeAvailable(serverUrl?: string): Promise<boolean>
     clearTimeout(timer);
 
     if (!res.ok) {
-      cachedServerBridgeKey = healthUrl;
-      cachedServerBridgeAvailable = false;
       return false;
     }
 
     const contentType = res.headers.get("content-type") || "";
     if (!contentType.includes("application/json")) {
-      cachedServerBridgeKey = healthUrl;
-      cachedServerBridgeAvailable = false;
       return false;
     }
 
     const data = await res.json();
-    cachedServerBridgeKey = healthUrl;
-    cachedServerBridgeAvailable = Boolean(data && data.ok === true && data.liveWs === true);
-    return cachedServerBridgeAvailable;
+    const available = Boolean(data && data.ok === true && data.liveWs === true);
+    if (available) {
+      cachedServerBridgeKey = healthUrl;
+      cachedServerBridgeAvailable = true;
+    }
+    return available;
   } catch {
-    cachedServerBridgeKey = healthUrl;
-    cachedServerBridgeAvailable = false;
-    return false;
+    // If the server bridge was previously confirmed reachable and user has no custom key, keep retrying server bridge
+    return cachedServerBridgeKey === healthUrl && cachedServerBridgeAvailable === true;
   }
 }
 
@@ -392,7 +390,14 @@ export class LiveSessionManager {
       return;
     }
 
+    // Only fall back to static direct Gemini Live socket when server bridge isn't available AND user supplied an API key,
+    // or when running without a backend bridge (e.g., native APK with no serverUrl).
+    const cleanApiKey = (this.config.apiKey || "").trim();
     if (hasServerBridge) {
+      this.connectionMode = "server-bridge";
+      this.openServerBridgeSocket();
+    } else if (!cleanApiKey && !isNativeApp() && buildLiveWsUrl(this.config.serverUrl)) {
+      // On web preview/full-stack host without a client key, still try the same-origin Live WS bridge directly
       this.connectionMode = "server-bridge";
       this.openServerBridgeSocket();
     } else {
@@ -504,15 +509,13 @@ export class LiveSessionManager {
         }
       };
 
-      ws.onerror = (err: any) => {
-        console.error("Server Live bridge error:", err);
+      ws.onerror = () => {
+        console.warn("Server Live bridge WebSocket error; scheduling reconnect if active.");
         this.activeWs = null;
         this.isConnecting = false;
         if (!this.isExplicitlyStopped && !closedHandled) {
           closedHandled = true;
-          // If server bridge failed to even open, invalidate cache so next retry can re-check
-          cachedServerBridgeAvailable = null;
-          this.handleDisconnection(err?.message || "WebSocket error", err?.code);
+          this.handleDisconnection("WebSocket connection interrupted", 1006);
         }
       };
     } catch (err: any) {
