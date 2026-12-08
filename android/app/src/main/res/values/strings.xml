@@ -4,4 +4,5 @@
     <string name="title_activity_main">Your Virtual Companion</string>
     <string name="package_name">com.zoya.virtualcompanion</string>
     <string name="custom_url_scheme">com.zoya.virtualcompanion</string>
+    <string name="accessibility_service_description">ज़ोया को आपके बोलने पर स्क्रीन पर टैप, स्वाइप, स्क्रॉल और टाइप करने की अनुमति देता है।</string>
 </resources>

@@ -1,9 +1,15 @@
 import { AppConfig, AppState } from "../types";
 import { buildApiUrl, buildLiveWsUrl, isNativeApp } from "../utils/apiUrl";
+import { GEMINI_MODELS } from "../config/geminiModels";
+import {
+  loadStandingRules,
+  buildMemoryContextForPrompt,
+} from "./memoryService";
 import {
   VOICE_ACTION_DECLARATIONS,
   VOICE_ACTION_PROMPT_DIRECTIVE,
   executeVoiceToolCall,
+  CLIENT_AGENT_TOOL_NAMES,
   VoiceActionEvent,
   PendingWhatsAppVerification,
 } from "./voiceActions";
@@ -117,6 +123,18 @@ function buildLiveSystemInstruction(config: AppConfig): string {
 2. SHORT, SWEET & CONVERSATIONAL: Keep your spoken replies brief and lively (1 to 2 short sentences per turn). Real humans converse dynamically.
 3. WARM FILLERS: Start naturally with sweet touches: "Haan ji!", "Arey bilkul!", "Sach me?", "Acha bataiye na", "Hmm, sahi kaha aapne".`;
 
+  const rules = loadStandingRules();
+  const rulesSection =
+    rules.length > 0
+      ? `\n[PERMANENT STANDING RULES FROM USER — ALWAYS OBEY]\n` +
+        rules.map((r, i) => `${i + 1}. ${r.text}`).join("\n")
+      : "";
+
+  const memoryContext = buildMemoryContextForPrompt();
+  const memorySection = memoryContext
+    ? `\n[SAVED TASK MEMORIES, SKILLS & GAME KNOWLEDGE]\n${memoryContext}`
+    : "";
+
   let topicContext = "";
   if (config.activeTopicOrScript && config.activeTopicOrScript.trim()) {
     topicContext = `
@@ -129,6 +147,8 @@ Weave naturally into your thoughts in your own sweet, casual speaking style.`;
     baseInstruction +
     strictFemaleAndInstantDirective +
     VOICE_ACTION_PROMPT_DIRECTIVE +
+    rulesSection +
+    memorySection +
     topicContext
   );
 }
@@ -176,6 +196,11 @@ export class LiveSessionManager {
   public onAction: (action: VoiceActionEvent) => void = () => {};
   public onPendingWhatsAppChange: (pending: PendingWhatsAppVerification | null) => void = () => {};
   public onAudioLevel: (level: number) => void = () => {};
+  public onCustomToolCall?: (call: {
+    id?: string;
+    name: string;
+    args?: Record<string, any>;
+  }) => Promise<Record<string, any> | null>;
   public onError: (errorInfo: { message: string; isFatal: boolean; reason?: string }) => void = () => {};
 
   public reconnectAttempts: number = 0;
@@ -396,7 +421,7 @@ export class LiveSessionManager {
     if (hasServerBridge) {
       this.connectionMode = "server-bridge";
       this.openServerBridgeSocket();
-    } else if (!cleanApiKey && !isNativeApp() && buildLiveWsUrl(this.config.serverUrl)) {
+    } else if (!cleanApiKey && !isNativeApp() && buildLiveWsUrl(this.config.serverUrl, this.config.serverToken)) {
       // On web preview/full-stack host without a client key, still try the same-origin Live WS bridge directly
       this.connectionMode = "server-bridge";
       this.openServerBridgeSocket();
@@ -407,7 +432,7 @@ export class LiveSessionManager {
   }
 
   private openServerBridgeSocket() {
-    const wsUrl = buildLiveWsUrl(this.config.serverUrl);
+    const wsUrl = buildLiveWsUrl(this.config.serverUrl, this.config.serverToken);
     if (!wsUrl) {
       this.connectionMode = "direct-static-fallback";
       this.openDirectStaticSocket();
@@ -421,6 +446,8 @@ export class LiveSessionManager {
 
       ws.onopen = () => {
         console.log("Connected to server-side Live API bridge");
+        const standingRules = loadStandingRules().map((r) => r.text);
+        const memoryContext = buildMemoryContextForPrompt();
         ws.send(
           JSON.stringify({
             type: "setup",
@@ -430,6 +457,8 @@ export class LiveSessionManager {
               voiceName: this.config.voiceName,
               systemPrompt: this.config.systemPrompt,
               activeTopicOrScript: this.config.activeTopicOrScript,
+              standingRules,
+              memoryContext,
               apiKey: this.config.apiKey,
             },
           })
@@ -535,8 +564,8 @@ export class LiveSessionManager {
       this.stop();
       this.onError({
         message: isNativeApp()
-          ? "Please open Settings and add your Gemini API Key (or a hosted Server URL) to start voice chat."
-          : "Live server is not available on static hosting. Please paste your Gemini API key in Settings.",
+          ? "कृपया Settings में जाकर अपनी Gemini API Key (या सर्वर URL) जोड़ें ताकि ज़ोया आपसे बात कर सके।"
+          : "यहाँ लाइव सर्वर उपलब्ध नहीं है। कृपया Settings में जाकर अपनी Gemini API Key डालें।",
         isFatal: true,
         reason: "Missing API Key",
       });
@@ -562,7 +591,7 @@ export class LiveSessionManager {
         ws.send(
           JSON.stringify({
             setup: {
-              model: "models/gemini-4-live",
+              model: `models/${GEMINI_MODELS.LIVE}`,
               generationConfig: {
                 responseModalities: ["AUDIO"],
                 speechConfig: {
@@ -782,11 +811,39 @@ export class LiveSessionManager {
     this.pendingWhatsApp = pending;
   }
 
-  private handleToolCalls(functionCalls: Array<{ id?: string; name: string; args?: Record<string, any> }>) {
-    const functionResponses: Array<{ id?: string; name: string; response: Record<string, any> }> = [];
+  private async handleToolCalls(
+    functionCalls: Array<{ id?: string; name: string; args?: Record<string, any> }>
+  ) {
+    const functionResponses: Array<{
+      id?: string;
+      name: string;
+      response: Record<string, any>;
+    }> = [];
 
     for (const call of functionCalls) {
       if (!call || !call.name) continue;
+
+      if (CLIENT_AGENT_TOOL_NAMES.has(call.name) && this.onCustomToolCall) {
+        try {
+          const customResp = await this.onCustomToolCall(call);
+          if (customResp) {
+            functionResponses.push({
+              id: call.id,
+              name: call.name,
+              response: customResp,
+            });
+            continue;
+          }
+        } catch (err: any) {
+          functionResponses.push({
+            id: call.id,
+            name: call.name,
+            response: { status: "error", message: err?.message || "Tool execution failed" },
+          });
+          continue;
+        }
+      }
+
       const result = executeVoiceToolCall(call.name, call.args || {}, this.pendingWhatsApp);
 
       if (result.pendingWhatsApp) {
@@ -1110,6 +1167,41 @@ export class LiveSessionManager {
       } catch (err) {
         console.warn("Failed to send text input:", err);
       }
+    }
+  }
+
+  sendVideoFrame(base64Data: string, mimeType: string = "image/jpeg") {
+    if (
+      !base64Data ||
+      !this.activeWs ||
+      this.activeWs.readyState !== WebSocket.OPEN ||
+      this.isConnecting
+    ) {
+      return;
+    }
+    try {
+      if (this.connectionMode === "server-bridge") {
+        this.activeWs.send(
+          JSON.stringify({
+            type: "video",
+            data: base64Data,
+            mimeType,
+          })
+        );
+      } else {
+        this.activeWs.send(
+          JSON.stringify({
+            realtimeInput: {
+              video: {
+                data: base64Data,
+                mimeType,
+              },
+            },
+          })
+        );
+      }
+    } catch (err) {
+      console.warn("Failed to send video/screen frame:", err);
     }
   }
 }

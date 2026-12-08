@@ -1,5 +1,10 @@
 import { AppConfig } from "../types";
 import { buildApiUrl } from "../utils/apiUrl";
+import { GEMINI_MODELS } from "../config/geminiModels";
+import {
+  loadStandingRules,
+  buildMemoryContextForPrompt,
+} from "./memoryService";
 import {
   VOICE_ACTION_DECLARATIONS,
   VOICE_ACTION_PROMPT_DIRECTIVE,
@@ -20,6 +25,17 @@ export function resetZoyaSession() {
   // Session reset signal handled in conversation state
 }
 
+function buildAuthHeaders(config: AppConfig): Record<string, string> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  const token = (config.serverToken || "").trim();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
 function buildChatSystemInstruction(config: AppConfig): string {
   const baseInstruction = (config.systemPrompt || "")
     .replace(/{userName}/g, config.userName)
@@ -33,7 +49,19 @@ Never speak in a male, robotic, or deep voice. Maintain your soft, warm, feminin
 [NATURAL & INSTANT HUMAN-LIKE CONVERSATION]
 - Keep spoken turns natural, sweet, and short (1-2 sentences). Do not lecture or write long essays.
 - Talk like a caring real companion talking right in front of ${config.userName}.
-- Use warm Indian colloquial touches: "Haan ji", "Arey", "Bilkul", "Sach me", "Aap bataiye na", "Kitna achha lagta hai aapse baat karke".`;
+- Use warm Indian colloquial touches: "Haan ji", "Arey", "Bilkul", "Sach me", "Aap bataiye na".`;
+
+  const rules = loadStandingRules();
+  const rulesSection =
+    rules.length > 0
+      ? `\n[PERMANENT STANDING RULES FROM USER — ALWAYS OBEY]\n` +
+        rules.map((r, i) => `${i + 1}. ${r.text}`).join("\n")
+      : "";
+
+  const memoryContext = buildMemoryContextForPrompt();
+  const memorySection = memoryContext
+    ? `\n[SAVED TASK MEMORIES, SKILLS & GAME KNOWLEDGE]\n${memoryContext}`
+    : "";
 
   let topicContext = "";
   if (config.activeTopicOrScript && config.activeTopicOrScript.trim()) {
@@ -47,6 +75,8 @@ Naturally weave this into your conversation in your own sweet, casual speaking s
     baseInstruction +
     strictPersonaInstruction +
     VOICE_ACTION_PROMPT_DIRECTIVE +
+    rulesSection +
+    memorySection +
     topicContext
   );
 }
@@ -92,7 +122,7 @@ async function callDirectGeminiChat(
   config: AppConfig,
   cleanKey: string
 ): Promise<ZoyaChatResult | null> {
-  const models = ["gemini-4-hydrogen", "gemini-3.8-flash"];
+  const models = [GEMINI_MODELS.CHAT, GEMINI_MODELS.CHAT_FALLBACK];
   let lastStatus = 0;
 
   for (const model of models) {
@@ -156,7 +186,7 @@ async function callDirectGeminiTts(
   const voiceToUse = validFemaleVoices.includes(rawVoice) ? rawVoice : "Kore";
 
   const directRes = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent?key=${encodeURIComponent(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODELS.TTS}:generateContent?key=${encodeURIComponent(
       cleanKey
     )}`,
     {
@@ -188,14 +218,14 @@ export async function getZoyaResponse(
 ): Promise<ZoyaChatResult> {
   const cleanKey = (config.apiKey || "").trim();
   const apiUrl = buildApiUrl("/api/gemini/chat", config.serverUrl);
+  const standingRules = loadStandingRules().map((r) => r.text);
+  const memoryContext = buildMemoryContextForPrompt();
 
   try {
     if (apiUrl) {
       const res = await fetch(apiUrl, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: buildAuthHeaders(config),
         body: JSON.stringify({
           prompt,
           history,
@@ -203,6 +233,8 @@ export async function getZoyaResponse(
           assistantName: config.assistantName,
           systemPrompt: config.systemPrompt,
           activeTopicOrScript: config.activeTopicOrScript,
+          standingRules,
+          memoryContext,
           apiKey: config.apiKey,
         }),
       });
@@ -248,21 +280,108 @@ export async function getZoyaResponse(
     console.error("Gemini Chat Error:", error);
     if (error?.message === "MISSING_API_KEY") {
       return {
-        text: "Please open Settings (gear icon) and add your Gemini API key (or Server URL) to start chatting.",
+        text: "कृपया Settings में जाकर अपनी Gemini API Key या सर्वर URL जोड़ें।",
         functionCalls: [],
       };
     }
     if (error?.message === "INVALID_API_KEY") {
       return {
-        text: "Your Gemini API key appears invalid or lacks permission. Please check it in Settings.",
+        text: "आपकी Gemini API Key गलत या अमान्य लग रही है। कृपया Settings में जांचें।",
         functionCalls: [],
       };
     }
     return {
-      text: "A slight network issue occurred. Could you please say that again?",
+      text: "नेटवर्क में हल्की दिक्कत आई है, क्या आप फिर से बोलेंगे?",
       functionCalls: [],
     };
   }
+}
+
+export async function analyzeVisionFrame(
+  imageBase64: string,
+  prompt: string,
+  config: AppConfig,
+  mimeType = "image/jpeg"
+): Promise<ZoyaChatResult> {
+  const cleanKey = (config.apiKey || "").trim();
+  const apiUrl = buildApiUrl("/api/gemini/vision", config.serverUrl);
+  const standingRules = loadStandingRules().map((r) => r.text);
+  const memoryContext = buildMemoryContextForPrompt();
+
+  try {
+    if (apiUrl) {
+      const res = await fetch(apiUrl, {
+        method: "POST",
+        headers: buildAuthHeaders(config),
+        body: JSON.stringify({
+          imageBase64,
+          mimeType,
+          prompt,
+          userName: config.userName,
+          assistantName: config.assistantName,
+          systemPrompt: config.systemPrompt,
+          standingRules,
+          memoryContext,
+          apiKey: config.apiKey,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        return {
+          text: data.text || "",
+          functionCalls: Array.isArray(data.functionCalls) ? data.functionCalls : [],
+        };
+      }
+    }
+
+    if (cleanKey) {
+      const directRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODELS.CHAT}:generateContent?key=${encodeURIComponent(
+          cleanKey
+        )}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: buildChatSystemInstruction(config) }],
+            },
+            tools: [{ functionDeclarations: VOICE_ACTION_DECLARATIONS }],
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  { text: prompt },
+                  { inlineData: { data: imageBase64, mimeType } },
+                ],
+              },
+            ],
+          }),
+        }
+      );
+      if (directRes.ok) {
+        const data = await directRes.json();
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        return {
+          text: parts
+            .filter((p: any) => typeof p.text === "string")
+            .map((p: any) => p.text)
+            .join(" ")
+            .trim(),
+          functionCalls: parts
+            .filter((p: any) => p.functionCall)
+            .map((p: any) => ({
+              id: p.functionCall.id,
+              name: p.functionCall.name,
+              args: p.functionCall.args || {},
+            })),
+        };
+      }
+    }
+  } catch (e) {
+    console.warn("Vision frame analysis warning:", e);
+  }
+  return { text: "", functionCalls: [] };
 }
 
 export async function getZoyaAudio(
@@ -276,9 +395,7 @@ export async function getZoyaAudio(
     if (apiUrl) {
       const res = await fetch(apiUrl, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: buildAuthHeaders(config),
         body: JSON.stringify({
           text,
           voiceName: config.voiceName || "Kore",

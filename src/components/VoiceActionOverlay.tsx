@@ -57,11 +57,11 @@ export default function VoiceActionOverlay({
     const digits = normalizePhoneDigits(editPhone);
     const trimmedMessage = editMessage.trim();
     if (digits.length < 10 || digits.length > 15) {
-      setEditError("Please enter a valid 10-digit mobile number or include a country code.");
+      setEditError("कृपया सही 10 अंकों का मोबाइल नंबर (या देश कोड सहित) लिखें।");
       return;
     }
     if (!trimmedMessage) {
-      setEditError("Message cannot be empty.");
+      setEditError("मैसेज खाली नहीं हो सकता।");
       return;
     }
     const updated: PendingWhatsAppVerification = {
@@ -83,41 +83,31 @@ export default function VoiceActionOverlay({
         return {
           icon: <Play size={18} className="text-red-400 fill-red-400/20" />,
           border: "border-red-500/30",
-          badgeBg: "bg-red-500/15 text-red-300",
           btnBg: "bg-red-500 hover:bg-red-600 text-white",
-          label: "YouTube",
         };
       case "spotify":
         return {
           icon: <Music size={18} className="text-emerald-400" />,
           border: "border-emerald-500/30",
-          badgeBg: "bg-emerald-500/15 text-emerald-300",
           btnBg: "bg-emerald-500 hover:bg-emerald-600 text-black font-semibold",
-          label: "Spotify",
         };
       case "search":
         return {
           icon: <Search size={18} className="text-sky-400" />,
           border: "border-sky-500/30",
-          badgeBg: "bg-sky-500/15 text-sky-300",
           btnBg: "bg-sky-500 hover:bg-sky-600 text-white",
-          label: "Google",
         };
       case "whatsapp":
         return {
           icon: <MessageCircle size={18} className="text-green-400" />,
           border: "border-green-500/35",
-          badgeBg: "bg-green-500/15 text-green-300",
           btnBg: "bg-green-500 hover:bg-green-600 text-black font-semibold",
-          label: "WhatsApp Web",
         };
       default:
         return {
           icon: <Globe size={18} className="text-violet-400" />,
           border: "border-violet-500/30",
-          badgeBg: "bg-violet-500/15 text-violet-300",
           btnBg: "bg-violet-500 hover:bg-violet-600 text-white",
-          label: "Browser",
         };
     }
   };
@@ -142,10 +132,10 @@ export default function VoiceActionOverlay({
                 </div>
                 <div>
                   <h3 className="text-sm font-semibold text-white leading-tight">
-                    Verify WhatsApp Number
+                    WhatsApp नंबर जांचें
                   </h3>
                   <p className="text-[11px] text-emerald-300/80">
-                    Confirm recipient number before sending
+                    भेजने से पहले नंबर पक्का करें
                   </p>
                 </div>
               </div>
@@ -156,7 +146,7 @@ export default function VoiceActionOverlay({
                     type="button"
                     onClick={() => setIsEditing(true)}
                     className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                    title="Edit number or message"
+                    title="नंबर या मैसेज बदलें"
                   >
                     <Edit3 size={15} />
                   </button>
@@ -165,7 +155,7 @@ export default function VoiceActionOverlay({
                   type="button"
                   onClick={onCancelWhatsApp}
                   className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                  title="Cancel"
+                  title="रद्द करें"
                 >
                   <X size={16} />
                 </button>
@@ -176,7 +166,7 @@ export default function VoiceActionOverlay({
               <div className="space-y-2.5 mb-3">
                 <div>
                   <label className="block text-[11px] text-white/60 mb-1">
-                    Phone Number (with country code or 10 digits)
+                    मोबाइल नंबर (10 अंक या देश कोड सहित)
                   </label>
                   <input
                     type="tel"
@@ -187,20 +177,16 @@ export default function VoiceActionOverlay({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-white/60 mb-1">
-                    WhatsApp Message
-                  </label>
+                  <label className="block text-[11px] text-white/60 mb-1">WhatsApp मैसेज</label>
                   <textarea
                     rows={2}
                     value={editMessage}
                     onChange={(e) => setEditMessage(e.target.value)}
                     className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-400 resize-none"
-                    placeholder="Message text..."
+                    placeholder="मैसेज लिखें..."
                   />
                 </div>
-                {editError && (
-                  <p className="text-xs text-rose-400">{editError}</p>
-                )}
+                {editError && <p className="text-xs text-rose-400">{editError}</p>}
                 <div className="flex items-center justify-end gap-2">
                   <button
                     type="button"
@@ -212,27 +198,27 @@ export default function VoiceActionOverlay({
                     }}
                     className="px-3 py-1.5 rounded-lg text-xs text-white/70 hover:bg-white/10 transition-colors cursor-pointer"
                   >
-                    Cancel Edit
+                    रद्द करें
                   </button>
                   <button
                     type="button"
                     onClick={handleSaveEdit}
                     className="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-500 hover:bg-emerald-600 text-black transition-colors cursor-pointer"
                   >
-                    Save Changes
+                    बदलाव सेव करें
                   </button>
                 </div>
               </div>
             ) : (
               <div className="rounded-xl bg-black/35 border border-white/10 p-3 mb-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] uppercase tracking-wider text-white/45">
+                  <span className="text-[11px] text-white/45">
                     {pendingWhatsApp.recipientName
-                      ? `To: ${pendingWhatsApp.recipientName}`
-                      : "Recipient Number"}
+                      ? `प्राप्तकर्ता: ${pendingWhatsApp.recipientName}`
+                      : "मोबाइल नंबर"}
                   </span>
                   <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
-                    Pending Verify
+                    पुष्टि बाकी
                   </span>
                 </div>
                 <div className="text-lg font-mono font-semibold tracking-wide text-emerald-300">
@@ -247,11 +233,9 @@ export default function VoiceActionOverlay({
             {!isEditing && (
               <>
                 <p className="text-[11px] text-white/55 mb-3">
-                  Confirm by voice (
-                  <span className="text-emerald-300 font-medium">
-                    &ldquo;Yes, send it&rdquo;
-                  </span>
-                  ) or click Confirm below.
+                  बोलकर (
+                  <span className="text-emerald-300 font-medium">&ldquo;हाँ भेज दो&rdquo;</span>)
+                  या नीचे बटन दबाकर पक्का करें।
                 </p>
                 <div className="flex items-center gap-2">
                   <a
@@ -262,7 +246,7 @@ export default function VoiceActionOverlay({
                     className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-black font-semibold text-xs transition-colors shadow-lg shadow-emerald-500/20"
                   >
                     <CheckCircle2 size={15} />
-                    <span>Confirm & Open WhatsApp</span>
+                    <span>पक्का करें और WhatsApp खोलें</span>
                     <ExternalLink size={13} />
                   </a>
                   <button
@@ -270,7 +254,7 @@ export default function VoiceActionOverlay({
                     onClick={onCancelWhatsApp}
                     className="py-2.5 px-3.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/75 text-xs font-medium border border-white/10 transition-colors cursor-pointer"
                   >
-                    Cancel
+                    रद्द करें
                   </button>
                 </div>
               </>
@@ -288,23 +272,19 @@ export default function VoiceActionOverlay({
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={{ duration: 0.2 }}
             onClick={(e) => e.stopPropagation()}
-            className={`pointer-events-auto w-full max-w-md rounded-2xl bg-[#141720]/95 backdrop-blur-xl border ${getCategoryMeta(activeAction.category).border} shadow-2xl p-3.5 flex items-center gap-3`}
+            className={`pointer-events-auto w-full max-w-md rounded-2xl bg-[#141720]/95 backdrop-blur-xl border ${
+              getCategoryMeta(activeAction.category).border
+            } shadow-2xl p-3.5 flex items-center gap-3`}
           >
             <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
               {getCategoryMeta(activeAction.category).icon}
             </div>
 
             <div className="flex-1 min-w-0 text-left">
-              <div className="flex items-center gap-2">
-                <p className="text-sm font-medium text-white truncate">
-                  {activeAction.title}
-                </p>
-              </div>
-              <p className="text-xs text-white/60 truncate">
-                {activeAction.subtitle}
-              </p>
+              <p className="text-sm font-medium text-white truncate">{activeAction.title}</p>
+              <p className="text-xs text-white/60 truncate">{activeAction.subtitle}</p>
               <p className="text-[10px] text-white/40 mt-0.5">
-                If auto-open is blocked, tap Open to launch
+                अगर अपने आप न खुले तो "खोलें" दबाएँ
               </p>
             </div>
 
@@ -313,16 +293,18 @@ export default function VoiceActionOverlay({
                 href={activeAction.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors shadow-md ${getCategoryMeta(activeAction.category).btnBg}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors shadow-md ${
+                  getCategoryMeta(activeAction.category).btnBg
+                }`}
               >
-                <span>Open</span>
+                <span>खोलें</span>
                 <ExternalLink size={13} />
               </a>
               <button
                 type="button"
                 onClick={onDismissAction}
                 className="p-1.5 rounded-lg text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                title="Dismiss"
+                title="हटाएँ"
               >
                 <X size={15} />
               </button>

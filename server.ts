@@ -1,7 +1,8 @@
 import express from "express";
-import type { Request, Response } from "express";
+import type { Request, Response, NextFunction } from "express";
 import http from "http";
 import path from "path";
+import crypto from "crypto";
 import { fileURLToPath } from "url";
 import { WebSocketServer, WebSocket } from "ws";
 import dotenv from "dotenv";
@@ -17,6 +18,7 @@ import {
   VOICE_ACTION_DECLARATIONS,
   VOICE_ACTION_PROMPT_DIRECTIVE,
 } from "./src/services/voiceActions.ts";
+import { GEMINI_MODELS } from "./src/config/geminiModels.ts";
 
 dotenv.config();
 
@@ -26,12 +28,15 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const server = http.createServer(app);
 const isDev = process.env.NODE_ENV !== "production";
-const port = 3000;
+const port = Number(process.env.PORT) || 3000;
 
-app.use(express.json({ limit: "25mb" }));
+app.set("trust proxy", 1);
+
+// Default compact JSON payload limit (2MB); media/vision route applies its own larger limit
+app.use(express.json({ limit: "2mb" }));
 
 // Allow Capacitor Android/iOS WebView origins when APK connects to hosted backend
-app.use("/api", (req: Request, res: Response, next) => {
+app.use("/api", (req: Request, res: Response, next: NextFunction) => {
   const origin = req.headers.origin;
   if (
     origin &&
@@ -43,7 +48,7 @@ app.use("/api", (req: Request, res: Response, next) => {
   ) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Token");
   }
   if (req.method === "OPTIONS") {
     res.status(204).end();
@@ -51,6 +56,96 @@ app.use("/api", (req: Request, res: Response, next) => {
   }
   next();
 });
+
+// -------------------------------------------------------------
+// Security: Secret Token Auth + Per-IP Sliding Window Rate Limit
+// -------------------------------------------------------------
+function getConfiguredAuthToken(): string {
+  return (process.env.API_AUTH_TOKEN || "").trim();
+}
+
+function timingSafeCompare(expected: string, actual: string): boolean {
+  const expectedBuf = Buffer.from(expected, "utf8");
+  const actualBuf = Buffer.from(actual, "utf8");
+  if (expectedBuf.length !== actualBuf.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(expectedBuf, actualBuf);
+}
+
+function extractBearerOrHeaderToken(req: http.IncomingMessage): string {
+  const authHeader = String(req.headers.authorization || "").trim();
+  if (authHeader.toLowerCase().startsWith("bearer ")) {
+    return authHeader.slice(7).trim();
+  }
+  const customToken = String(req.headers["x-api-token"] || "").trim();
+  if (customToken) return customToken;
+  try {
+    const parsedUrl = new URL(req.url || "", `http://${req.headers.host || "localhost"}`);
+    const queryToken = parsedUrl.searchParams.get("token") || "";
+    return queryToken.trim();
+  } catch {
+    return "";
+  }
+}
+
+function isRequestAuthorized(req: http.IncomingMessage): boolean {
+  const secret = getConfiguredAuthToken();
+  if (!secret) return true; // Open when API_AUTH_TOKEN is not configured
+  const provided = extractBearerOrHeaderToken(req);
+  if (!provided) return false;
+  return timingSafeCompare(secret, provided);
+}
+
+interface RateBucket {
+  timestamps: number[];
+}
+
+const httpRateBuckets = new Map<string, RateBucket>();
+const wsRateBuckets = new Map<string, RateBucket>();
+
+function getClientIp(req: http.IncomingMessage): string {
+  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return forwarded || req.socket.remoteAddress || "unknown";
+}
+
+function consumeRateQuota(
+  store: Map<string, RateBucket>,
+  key: string,
+  maxRequests: number,
+  windowMs: number
+): boolean {
+  const now = Date.now();
+  const bucket = store.get(key) || { timestamps: [] };
+  bucket.timestamps = bucket.timestamps.filter((t) => now - t < windowMs);
+  if (bucket.timestamps.length >= maxRequests) {
+    store.set(key, bucket);
+    return false;
+  }
+  bucket.timestamps.push(now);
+  store.set(key, bucket);
+  return true;
+}
+
+function requireGeminiSecurity(req: Request, res: Response, next: NextFunction) {
+  if (!isRequestAuthorized(req)) {
+    res.status(401).json({
+      error: "Unauthorized: valid API_AUTH_TOKEN required in Authorization header.",
+    });
+    return;
+  }
+
+  const clientIp = getClientIp(req);
+  if (!consumeRateQuota(httpRateBuckets, clientIp, 60, 60_000)) {
+    res.status(429).json({
+      error: "Rate limit exceeded. Please wait a moment before sending more requests.",
+    });
+    return;
+  }
+  next();
+}
+
+app.use("/api/gemini", requireGeminiSecurity);
 
 // Helper to instantiate server-side GoogleGenAI client with standard User-Agent header
 const defaultAi = new GoogleGenAI({
@@ -125,6 +220,68 @@ function getGeminiLiveClient(customKey?: string): GoogleGenAI {
   });
 }
 
+function buildPersonaSystemInstruction(params: {
+  userName: string;
+  assistantName: string;
+  systemPrompt?: string;
+  activeTopicOrScript?: string;
+  standingRules?: string[];
+  memoryContext?: string;
+}): string {
+  const userName = params.userName || "Ashwani";
+  const assistantName = params.assistantName || "Zoya";
+
+  const baseInstruction = (params.systemPrompt || "")
+    .replace(/{userName}/g, userName)
+    .replace(/{assistantName}/g, assistantName);
+
+  const strictPersonaInstruction = `
+[MANDATORY FEMALE IDENTITY & VOICE PRESERVATION]
+You are strictly and permanently a young Indian female companion named "${assistantName}". Your tone is deeply sweet, affectionate, and feminine ("Kore" voice).
+Never speak in a male, robotic, or deep voice. Maintain your soft, warm, feminine character consistently across Hindi, Hinglish, and English.
+
+[NATURAL & INSTANT HUMAN-LIKE CONVERSATION]
+- Keep spoken turns natural, sweet, and short (1-2 sentences). Do not lecture or write long essays.
+- Talk like a caring real companion talking right in front of ${userName}.
+- Use warm Indian colloquial touches: "Haan ji", "Arey", "Bilkul", "Sach me", "Aap bataiye na", "Kitna achha lagta hai aapse baat karke".`;
+
+  let rulesContext = "";
+  if (Array.isArray(params.standingRules) && params.standingRules.length > 0) {
+    const cleanRules = params.standingRules
+      .filter((r) => typeof r === "string" && r.trim())
+      .map((r, i) => `${i + 1}. ${r.trim()}`);
+    if (cleanRules.length > 0) {
+      rulesContext = `
+[PERMANENT STANDING RULES FROM USER — ALWAYS OBEY]
+${cleanRules.join("\n")}`;
+    }
+  }
+
+  let memorySection = "";
+  if (params.memoryContext && params.memoryContext.trim()) {
+    memorySection = `
+[SAVED TASK MEMORIES, SKILLS & GAME KNOWLEDGE]
+${params.memoryContext.trim()}`;
+  }
+
+  let topicContext = "";
+  if (params.activeTopicOrScript && params.activeTopicOrScript.trim()) {
+    topicContext = `
+[CURRENT TOPIC OR FOCUS]
+"${params.activeTopicOrScript.trim()}"
+Naturally weave this into your conversation in your own sweet, casual speaking style without reciting lines robotically.`;
+  }
+
+  return (
+    baseInstruction +
+    strictPersonaInstruction +
+    VOICE_ACTION_PROMPT_DIRECTIVE +
+    rulesContext +
+    memorySection +
+    topicContext
+  );
+}
+
 // Health check endpoint so client knows full-stack server + Live WS bridge is active
 app.get("/api/health", (_req: Request, res: Response) => {
   res.json({
@@ -132,6 +289,8 @@ app.get("/api/health", (_req: Request, res: Response) => {
     mode: "server",
     liveWs: true,
     hasServerKey: Boolean((process.env.GEMINI_API_KEY || "").trim()),
+    requiresAuth: Boolean(getConfiguredAuthToken()),
+    models: GEMINI_MODELS,
   });
 });
 
@@ -147,6 +306,8 @@ app.post("/api/gemini/chat", async (req: Request, res: Response) => {
       assistantName = "Zoya",
       systemPrompt = "",
       activeTopicOrScript = "",
+      standingRules = [],
+      memoryContext = "",
       apiKey,
     } = req.body;
 
@@ -165,7 +326,6 @@ app.post("/api/gemini/chat", async (req: Request, res: Response) => {
 
     const ai = getGeminiClient(apiKey);
 
-    // Format chat history
     const recentHistory = Array.isArray(history) ? history.slice(-20) : [];
     const formattedHistory: any[] = [];
     let currentRole = "";
@@ -190,37 +350,20 @@ app.post("/api/gemini/chat", async (req: Request, res: Response) => {
       formattedHistory.shift();
     }
 
-    const baseInstruction = (systemPrompt || "")
-      .replace(/{userName}/g, userName)
-      .replace(/{assistantName}/g, assistantName);
-
-    const strictPersonaInstruction = `
-[MANDATORY FEMALE IDENTITY & VOICE PRESERVATION]
-You are strictly and permanently a young Indian female companion named "${assistantName}". Your tone is deeply sweet, affectionate, and feminine ("Kore" voice).
-Never speak in a male, robotic, or deep voice. Maintain your soft, warm, feminine character consistently across Hindi, Hinglish, and English.
-
-[NATURAL & INSTANT HUMAN-LIKE CONVERSATION]
-- Keep spoken turns natural, sweet, and short (1-2 sentences). Do not lecture or write long essays.
-- Talk like a caring real companion talking right in front of ${userName}.
-- Use warm Indian colloquial touches: "Haan ji", "Arey", "Bilkul", "Sach me", "Aap bataiye na", "Kitna achha lagta hai aapse baat karke".`;
-
-    let topicContext = "";
-    if (activeTopicOrScript && activeTopicOrScript.trim()) {
-      topicContext = `
-[CURRENT TOPIC OR FOCUS]
-"${activeTopicOrScript.trim()}"
-Naturally weave this into your conversation in your own sweet, casual speaking style without reciting lines robotically.`;
-    }
+    const fullSystemInstruction = buildPersonaSystemInstruction({
+      userName,
+      assistantName,
+      systemPrompt,
+      activeTopicOrScript,
+      standingRules,
+      memoryContext,
+    });
 
     const sendWithModel = async (model: string) => {
       const chatSession = ai.chats.create({
         model,
         config: {
-          systemInstruction:
-            baseInstruction +
-            strictPersonaInstruction +
-            VOICE_ACTION_PROMPT_DIRECTIVE +
-            topicContext,
+          systemInstruction: fullSystemInstruction,
           tools: [{ functionDeclarations: VOICE_ACTION_DECLARATIONS as any }],
         },
         history: formattedHistory,
@@ -230,11 +373,11 @@ Naturally weave this into your conversation in your own sweet, casual speaking s
 
     let response;
     try {
-      response = await sendWithModel("gemini-4-hydrogen");
+      response = await sendWithModel(GEMINI_MODELS.CHAT);
     } catch (primaryErr: any) {
       const msg = String(primaryErr?.message || "");
       if (msg.includes("503") || msg.includes("UNAVAILABLE") || msg.includes("429")) {
-        response = await sendWithModel("gemini-3.8-flash");
+        response = await sendWithModel(GEMINI_MODELS.CHAT_FALLBACK);
       } else {
         throw primaryErr;
       }
@@ -248,10 +391,76 @@ Naturally weave this into your conversation in your own sweet, casual speaking s
     console.error("Server /api/gemini/chat error:", error);
     res.status(500).json({
       error: error?.message || "Failed to generate companion response",
-      text: "Sorry, there was a brief network issue. Could you please say that again?",
+      text: "माफ़ कीजिए, अभी नेटवर्क में थोड़ी दिक्कत आ गई थी। क्या आप फिर से बोलेंगे?",
     });
   }
 });
+
+// -------------------------------------------------------------
+// REST Endpoint: Vision / Screen Frame & Game Coaching Analysis
+// (Dedicated 12mb JSON limit only for image frames)
+// -------------------------------------------------------------
+app.post(
+  "/api/gemini/vision",
+  express.json({ limit: "12mb" }),
+  async (req: Request, res: Response) => {
+    try {
+      const {
+        imageBase64,
+        mimeType = "image/jpeg",
+        prompt = "Analyze this screen or camera image and respond briefly in simple Hindi.",
+        userName = "Ashwani",
+        assistantName = "Zoya",
+        systemPrompt = "",
+        standingRules = [],
+        memoryContext = "",
+        apiKey,
+      } = req.body;
+
+      if (!imageBase64 || typeof imageBase64 !== "string") {
+        res.status(400).json({ error: "Missing imageBase64 parameter" });
+        return;
+      }
+
+      const effectiveKey = (apiKey || process.env.GEMINI_API_KEY || "").trim();
+      if (!effectiveKey) {
+        res.status(500).json({ error: "GEMINI_API_KEY missing on server" });
+        return;
+      }
+
+      const ai = getGeminiClient(apiKey);
+      const fullSystemInstruction = buildPersonaSystemInstruction({
+        userName,
+        assistantName,
+        systemPrompt,
+        standingRules,
+        memoryContext,
+      });
+
+      const response = await ai.models.generateContent({
+        model: GEMINI_MODELS.CHAT,
+        contents: {
+          parts: [
+            { inlineData: { mimeType, data: imageBase64 } },
+            { text: prompt },
+          ],
+        },
+        config: {
+          systemInstruction: fullSystemInstruction,
+          tools: [{ functionDeclarations: VOICE_ACTION_DECLARATIONS as any }],
+        },
+      });
+
+      res.json({
+        text: response.text || "",
+        functionCalls: response.functionCalls || [],
+      });
+    } catch (error: any) {
+      console.error("Server /api/gemini/vision error:", error);
+      res.status(500).json({ error: error?.message || "Vision analysis failed" });
+    }
+  }
+);
 
 // -------------------------------------------------------------
 // REST Endpoint: Streaming Chat (Server-Sent Events)
@@ -264,8 +473,15 @@ app.post("/api/gemini/chat-stream", async (req: Request, res: Response) => {
       assistantName = "Zoya",
       systemPrompt = "",
       activeTopicOrScript = "",
+      standingRules = [],
+      memoryContext = "",
       apiKey,
     } = req.body;
+
+    if (!prompt || typeof prompt !== "string") {
+      res.status(400).json({ error: "Missing prompt parameter" });
+      return;
+    }
 
     const effectiveKey = (apiKey || process.env.GEMINI_API_KEY || "").trim();
     if (!effectiveKey) {
@@ -274,14 +490,14 @@ app.post("/api/gemini/chat-stream", async (req: Request, res: Response) => {
     }
 
     const ai = getGeminiClient(apiKey);
-    const baseInstruction = (systemPrompt || "")
-      .replace(/{userName}/g, userName)
-      .replace(/{assistantName}/g, assistantName);
-
-    let topicContext = "";
-    if (activeTopicOrScript && activeTopicOrScript.trim()) {
-      topicContext = `\n[CURRENT TOPIC OR FOCUS]\n"${activeTopicOrScript.trim()}"`;
-    }
+    const fullSystemInstruction = buildPersonaSystemInstruction({
+      userName,
+      assistantName,
+      systemPrompt,
+      activeTopicOrScript,
+      standingRules,
+      memoryContext,
+    });
 
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
@@ -290,20 +506,20 @@ app.post("/api/gemini/chat-stream", async (req: Request, res: Response) => {
     let stream;
     try {
       stream = await ai.models.generateContentStream({
-        model: "gemini-4-hydrogen",
+        model: GEMINI_MODELS.CHAT,
         contents: prompt,
         config: {
-          systemInstruction: baseInstruction + topicContext,
+          systemInstruction: fullSystemInstruction,
         },
       });
     } catch (primaryErr: any) {
       const msg = String(primaryErr?.message || "");
       if (msg.includes("503") || msg.includes("UNAVAILABLE") || msg.includes("429")) {
         stream = await ai.models.generateContentStream({
-          model: "gemini-3.8-flash",
+          model: GEMINI_MODELS.CHAT_FALLBACK,
           contents: prompt,
           config: {
-            systemInstruction: baseInstruction + topicContext,
+            systemInstruction: fullSystemInstruction,
           },
         });
       } else {
@@ -353,7 +569,7 @@ app.post("/api/gemini/tts", async (req: Request, res: Response) => {
     const voiceToUse = validFemaleVoices.includes(voiceName) ? voiceName : "Kore";
 
     const response = await ttsAi.models.generateContent({
-      model: "gemini-3.8-flash-lite-tts",
+      model: GEMINI_MODELS.TTS,
       contents: [{ role: "user", parts: [{ text }] }],
       config: {
         responseModalities: [Modality.AUDIO],
@@ -376,7 +592,7 @@ app.post("/api/gemini/tts", async (req: Request, res: Response) => {
 // -------------------------------------------------------------
 // WebSocket Server: Gemini Live API Bridge (`/api/live-ws`)
 // -------------------------------------------------------------
-const wss = new WebSocketServer({ noServer: true });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 12 * 1024 * 1024 });
 
 wss.on("connection", (clientWs: WebSocket) => {
   let liveSession: any = null;
@@ -423,29 +639,14 @@ wss.on("connection", (clientWs: WebSocket) => {
         }
 
         const ai = getGeminiLiveClient(effectiveKey);
-
-        const baseInstruction = (config.systemPrompt || "")
-          .replace(/{userName}/g, config.userName || "Ashwani")
-          .replace(/{assistantName}/g, config.assistantName || "Zoya");
-
-        const strictFemaleAndInstantDirective = `
-[MANDATORY FEMALE IDENTITY & VOICE PRESERVATION]
-1. VOCAL GENDER: You are strictly a young Indian female companion named "${config.assistantName || "Zoya"}". Your voice is ultra-sweet, gentle, feminine, and heartwarming ("Kore" tone).
-2. UNDER NO CIRCUMSTANCES should you EVER speak in a male, deep, low-pitch, or robotic voice, regardless of language.
-3. Keep your speaking pitch, softness, and feminine warmth 100% consistent across every sentence.
-
-[LIGHTNING FAST DIRECT HUMAN RESPONSE]
-1. ZERO HESITATION: Respond immediately without thinking or pausing.
-2. SHORT, SWEET & CONVERSATIONAL: Keep your spoken replies brief and lively (1 to 2 short sentences per turn). Real humans converse dynamically.
-3. WARM FILLERS: Start naturally with sweet touches: "Haan ji!", "Arey bilkul!", "Sach me?", "Acha bataiye na", "Hmm, sahi kaha aapne".`;
-
-        let topicContext = "";
-        if (config.activeTopicOrScript && config.activeTopicOrScript.trim()) {
-          topicContext = `
-[ACTIVE FOCUS]
-"${config.activeTopicOrScript.trim()}"
-Weave naturally into your thoughts in your own sweet, casual speaking style.`;
-        }
+        const fullSystemInstruction = buildPersonaSystemInstruction({
+          userName: config.userName || "Ashwani",
+          assistantName: config.assistantName || "Zoya",
+          systemPrompt: config.systemPrompt || "",
+          activeTopicOrScript: config.activeTopicOrScript || "",
+          standingRules: Array.isArray(config.standingRules) ? config.standingRules : [],
+          memoryContext: typeof config.memoryContext === "string" ? config.memoryContext : "",
+        });
 
         const validFemaleVoices = ["Kore", "Aoede"];
         const rawVoice = (config.voiceName || "").trim();
@@ -453,17 +654,13 @@ Weave naturally into your thoughts in your own sweet, casual speaking style.`;
 
         try {
           liveSession = await ai.live.connect({
-            model: "gemini-4-live",
+            model: GEMINI_MODELS.LIVE,
             config: {
               responseModalities: [Modality.AUDIO],
               speechConfig: {
                 voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceToUse } },
               },
-              systemInstruction:
-                baseInstruction +
-                strictFemaleAndInstantDirective +
-                VOICE_ACTION_PROMPT_DIRECTIVE +
-                topicContext,
+              systemInstruction: fullSystemInstruction,
               tools: [{ functionDeclarations: VOICE_ACTION_DECLARATIONS as any }],
               inputAudioTranscription: {},
               outputAudioTranscription: {},
@@ -487,14 +684,12 @@ Weave naturally into your thoughts in your own sweet, casual speaking style.`;
               onmessage: (serverMessage: LiveServerMessage) => {
                 if (isClosed || clientWs.readyState !== WebSocket.OPEN) return;
 
-                // 1. Voice activity events
                 if (serverMessage.voiceActivity?.voiceActivityType === "ACTIVITY_START") {
                   clientWs.send(JSON.stringify({ type: "vad", activity: "start" }));
                 } else if (serverMessage.voiceActivity?.voiceActivityType === "ACTIVITY_END") {
                   clientWs.send(JSON.stringify({ type: "vad", activity: "end" }));
                 }
 
-                // 2. Audio chunks (only send once from modelTurn parts)
                 const parts = serverMessage.serverContent?.modelTurn?.parts || [];
                 for (const part of parts) {
                   if (part.inlineData?.data) {
@@ -502,17 +697,14 @@ Weave naturally into your thoughts in your own sweet, casual speaking style.`;
                   }
                 }
 
-                // 3. Interruption (Barge-in)
                 if (serverMessage.serverContent?.interrupted) {
                   clientWs.send(JSON.stringify({ type: "interrupted" }));
                 }
 
-                // 4. Turn Complete
                 if (serverMessage.serverContent?.turnComplete) {
                   clientWs.send(JSON.stringify({ type: "turnComplete" }));
                 }
 
-                // 5. Transcriptions
                 const companionText =
                   serverMessage.serverContent?.outputTranscription?.text ||
                   serverMessage.serverContent?.modelTurn?.parts?.find((p) => p.text)?.text;
@@ -529,7 +721,6 @@ Weave naturally into your thoughts in your own sweet, casual speaking style.`;
                   );
                 }
 
-                // 6. Function / Tool Calls (YouTube, Spotify, Websites, Google, WhatsApp Web)
                 const functionCalls = serverMessage.toolCall?.functionCalls;
                 if (functionCalls && functionCalls.length > 0) {
                   clientWs.send(
@@ -540,7 +731,6 @@ Weave naturally into your thoughts in your own sweet, casual speaking style.`;
                   );
                 }
 
-                // 7. Tool Call Cancellation (when user interrupts mid-call)
                 const cancelledIds = serverMessage.toolCallCancellation?.ids;
                 if (cancelledIds && cancelledIds.length > 0) {
                   clientWs.send(
@@ -593,6 +783,12 @@ Weave naturally into your thoughts in your own sweet, casual speaking style.`;
             audio: { data: msg.data, mimeType: "audio/pcm;rate=16000" },
           });
         }
+      } else if (msg.type === "video") {
+        if (liveSession && msg.data) {
+          liveSession.sendRealtimeInput({
+            video: { data: msg.data, mimeType: msg.mimeType || "image/jpeg" },
+          });
+        }
       } else if (msg.type === "text") {
         if (liveSession && msg.text) {
           liveSession.sendRealtimeInput({ text: msg.text });
@@ -629,11 +825,22 @@ Weave naturally into your thoughts in your own sweet, casual speaking style.`;
   });
 });
 
-// Route WebSocket upgrades for Live API
+// Route WebSocket upgrades for Live API with auth & rate-limit guards
 server.on("upgrade", (request, socket, head) => {
   socket.on("error", () => {});
   const { pathname } = new URL(request.url || "", `http://${request.headers.host || "localhost"}`);
   if (pathname === "/api/live-ws") {
+    if (!isRequestAuthorized(request)) {
+      socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+    const clientIp = getClientIp(request);
+    if (!consumeRateQuota(wsRateBuckets, clientIp, 20, 60_000)) {
+      socket.write("HTTP/1.1 429 Too Many Requests\r\n\r\n");
+      socket.destroy();
+      return;
+    }
     wss.handleUpgrade(request, socket, head, (ws) => {
       wss.emit("connection", ws, request);
     });

@@ -127,8 +127,7 @@ export const VOICE_ACTION_DECLARATIONS = [
       properties: {
         phoneNumber: {
           type: "STRING",
-          description:
-            "The verified phone number (same number confirmed by the user).",
+          description: "The verified phone number (same number confirmed by the user).",
         },
         message: {
           type: "STRING",
@@ -156,32 +155,311 @@ export const VOICE_ACTION_DECLARATIONS = [
       },
     },
   },
+  {
+    name: "save_standing_rule",
+    description:
+      "Save a permanent standing rule told by the user ('हमेशा के लिए याद रखो', 'ये नियम जोड़ दो', 'हमेशा ऐसा करना').",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        rule: {
+          type: "STRING",
+          description: "The permanent rule in clear concise Hindi or Hinglish.",
+        },
+      },
+      required: ["rule"],
+    },
+  },
+  {
+    name: "remove_standing_rule",
+    description:
+      "Remove a permanent standing rule when the user explicitly asks by voice ('ये नियम हटा दो', 'वो नियम बंद कर दो').",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        keyword: {
+          type: "STRING",
+          description: "Keyword or phrase matching the standing rule to delete.",
+        },
+      },
+      required: ["keyword"],
+    },
+  },
+  {
+    name: "save_task_memory",
+    description:
+      "Save an actionable task/command memory for 7 days. ONLY store tasks/commands/reminders the user gave—never store casual small talk.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        task: {
+          type: "STRING",
+          description: "Concise description of the command or task given by the user.",
+        },
+      },
+      required: ["task"],
+    },
+  },
+  {
+    name: "clear_chat_history",
+    description:
+      "Clear saved chat history and session memories when the user says 'मेरी चैट हिस्ट्री मिटा दो' or asks to clear chat history.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        includeGamingSkills: {
+          type: "BOOLEAN",
+          description: "Set true only if user explicitly asks to wipe gaming skills too; default false.",
+        },
+      },
+    },
+  },
+  {
+    name: "control_camera",
+    description:
+      "Turn the front or back camera ON or OFF only when user asks by voice ('आगे का कैमरा चालू करो', 'पीछे का कैमरा चालू करो', 'कैमरा बंद करो').",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        mode: {
+          type: "STRING",
+          description: "One of 'front', 'back', or 'off'.",
+        },
+      },
+      required: ["mode"],
+    },
+  },
+  {
+    name: "capture_screen_now",
+    description:
+      "Capture and inspect the current Android screen frame immediately (for helping on screen or coaching a game) if Screen Vision permission is enabled.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        reason: {
+          type: "STRING",
+          description: "What the assistant wants to see on screen.",
+        },
+      },
+    },
+  },
+  {
+    name: "toggle_screen_watch",
+    description:
+      "Enable or disable continuous 1-FPS screen frame watching on Android ('स्क्रीन देखना बंद करो' or 'स्क्रीन देखना शुरू करो').",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        enabled: {
+          type: "BOOLEAN",
+          description: "True to start watching screen, false to stop.",
+        },
+      },
+      required: ["enabled"],
+    },
+  },
+  {
+    name: "open_app",
+    description:
+      "Open an installed Android app on the user's phone by app name (e.g., WhatsApp, YouTube, Instagram, Chrome, Spotify, Calculator, Ludo King, Settings).",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        name: {
+          type: "STRING",
+          description: "App name to launch on Android.",
+        },
+      },
+      required: ["name"],
+    },
+  },
+  {
+    name: "device_tap",
+    description:
+      "Tap on the Android screen at normalized (0-1000) or pixel coordinates using AccessibilityService. Never tap OTP/password/payment buttons without user confirmation.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        x: {
+          type: "NUMBER",
+          description: "X coordinate on screen (pixels, or 0-1000 if normalized screen coordinates).",
+        },
+        y: {
+          type: "NUMBER",
+          description: "Y coordinate on screen (pixels).",
+        },
+        intentLabel: {
+          type: "STRING",
+          description: "Short label describing what UI button/item is being tapped.",
+        },
+      },
+      required: ["x", "y"],
+    },
+  },
+  {
+    name: "device_swipe",
+    description:
+      "Swipe across the Android screen from (x1, y1) to (x2, y2) for gestures or games.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        x1: { type: "NUMBER" },
+        y1: { type: "NUMBER" },
+        x2: { type: "NUMBER" },
+        y2: { type: "NUMBER" },
+        durationMs: { type: "NUMBER" },
+      },
+      required: ["x1", "y1", "x2", "y2"],
+    },
+  },
+  {
+    name: "device_scroll",
+    description: "Scroll the current Android screen up, down, left, or right.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        direction: {
+          type: "STRING",
+          description: "One of 'up', 'down', 'left', or 'right'.",
+        },
+      },
+      required: ["direction"],
+    },
+  },
+  {
+    name: "device_type",
+    description:
+      "Type text into the currently focused input box on Android. NEVER type passwords, PINs, OTPs, or payment details.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        text: {
+          type: "STRING",
+          description: "Text to insert into focused input.",
+        },
+      },
+      required: ["text"],
+    },
+  },
+  {
+    name: "device_global_action",
+    description: "Trigger Android system navigation button: back, home, or recents.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        action: {
+          type: "STRING",
+          description: "One of 'back', 'home', or 'recents'.",
+        },
+      },
+      required: ["action"],
+    },
+  },
+  {
+    name: "schedule_automation",
+    description:
+      "Schedule a timed automation task (e.g., send a scheduled WhatsApp reminder or open an app at HH:MM).",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        title: { type: "STRING", description: "Short Hindi title of the task." },
+        message: { type: "STRING", description: "Message or reminder text." },
+        targetApp: { type: "STRING", description: "App name such as WhatsApp or Reminder." },
+        phoneOrTarget: { type: "STRING", description: "Optional phone number or recipient." },
+        hour: { type: "NUMBER", description: "24-hour clock hour (0-23)." },
+        minute: { type: "NUMBER", description: "Minute (0-59)." },
+      },
+      required: ["title", "message", "hour", "minute"],
+    },
+  },
+  {
+    name: "save_learned_skill",
+    description:
+      "Save or refine a reusable phone workflow/app steps sequence when the user teaches Zoya how to do something.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        name: { type: "STRING", description: "Skill/workflow name." },
+        steps: {
+          type: "ARRAY",
+          items: { type: "STRING" },
+          description: "Ordered steps to complete this workflow.",
+        },
+      },
+      required: ["name", "steps"],
+    },
+  },
+  {
+    name: "record_game_skill",
+    description:
+      "Record or update Zoya's gaming progress, high score, strategy notes, or switch mode ('नया' -> 'सीख रही' -> 'ऑटो') when playing/coaching games ('यह गेम खेलकर दिखाओ', 'अब इसे ऑटो कर दो').",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        gameName: { type: "STRING", description: "Name of the game." },
+        score: { type: "NUMBER", description: "Optional score achieved." },
+        status: {
+          type: "STRING",
+          description: "Optional status: 'नया', 'सीख रही', or 'ऑटो'. Use 'ऑटो' when user says 'अब इसे ऑटो कर दो'.",
+        },
+        strategyNotes: {
+          type: "STRING",
+          description: "Short note about winning tactics learned while watching/playing.",
+        },
+      },
+      required: ["gameName"],
+    },
+  },
 ];
 
+export const CLIENT_AGENT_TOOL_NAMES = new Set([
+  "save_standing_rule",
+  "remove_standing_rule",
+  "save_task_memory",
+  "clear_chat_history",
+  "control_camera",
+  "capture_screen_now",
+  "toggle_screen_watch",
+  "open_app",
+  "device_tap",
+  "device_swipe",
+  "device_scroll",
+  "device_type",
+  "device_global_action",
+  "schedule_automation",
+  "save_learned_skill",
+  "record_game_skill",
+]);
+
 export const VOICE_ACTION_PROMPT_DIRECTIVE = `
-[VOICE BROWSER COMMANDS & WHATSAPP TASK EXECUTION]
-1. YOU HAVE DIRECT BROWSER ACTION TOOLS:
-   - \`open_youtube\`: Open YouTube or play/search any song, video, or topic on YouTube.
-   - \`open_spotify\`: Open Spotify or search/play any music, artist, or playlist on Spotify.
-   - \`google_search\`: Run any Google search query in the user's browser.
-   - \`open_website\`: Open any website or web app (Instagram, Gmail, GitHub, Amazon, Flipkart, Google Maps, Netflix, WhatsApp Web, etc.).
-   - \`verify_whatsapp_number\`: Stage a WhatsApp message and ask the user to verify the phone number first.
-   - \`confirm_and_open_whatsapp\`: Open WhatsApp Web ONLY AFTER the user confirms the verified phone number.
-   - \`cancel_whatsapp_draft\`: Cancel a pending WhatsApp verification if the user cancels.
-2. NEVER REFUSE BROWSER COMMANDS:
-   - NEVER say "main browser me command run nahi kar sakti", "main YouTube/Spotify/website nahi khol sakti", or "I cannot perform browser actions".
-   - Whenever the user asks in Hindi, Hinglish, or English to open YouTube, play a song on YouTube/Spotify, search Google, open any website, or send a WhatsApp message, ALWAYS invoke the matching tool immediately!
-3. MANDATORY WHATSAPP NUMBER VERIFICATION FLOW (2 STEPS — NEVER SKIP STEP 1):
-   - If the user asks to send a WhatsApp message:
-     a) If the phone number or message text is missing, sweetly ask for the phone number and/or message first.
-     b) Once you have the phone number and message, ALWAYS call \`verify_whatsapp_number\` FIRST (never skip straight to opening WhatsApp!).
-     c) Read the complete phone number clearly digit-by-digit back to the user along with the message text and ask: "Ek baar number verify kar dijiye — [number], aur message hai '[message]'. Kya ye bilkul sahi hai? Confirm kar dijiye toh main WhatsApp Web khol doon?"
-     d) Wait for the user's verbal confirmation ("haan", "yes", "sahi hai", "theek hai", "bhej do", "confirm").
-     e) If the user corrects any digit or the message, call \`verify_whatsapp_number\` again with the updated details and re-verify.
-     f) If the user cancels, call \`cancel_whatsapp_draft\`.
-     g) ONLY AFTER explicit user confirmation, call \`confirm_and_open_whatsapp\`.
-4. AFTER TOOL EXECUTION:
-   - Reply warmly and concisely (1-2 short sentences) in your sweet Indian female companion voice confirming what you opened or prepared.`;
+[VOICE ACTIONS, MEMORY, CAMERA & ANDROID DEVICE CONTROL]
+1. BROWSER & WHATSAPP TOOLS:
+   - \`open_youtube\`, \`open_spotify\`, \`google_search\`, \`open_website\`.
+   - WhatsApp NEVER skips verification: ALWAYS call \`verify_whatsapp_number\` first, read digits aloud clearly, and call \`confirm_and_open_whatsapp\` ONLY after explicit verbal confirmation ("haan", "yes", "sahi hai", "bhej do"). Call \`cancel_whatsapp_draft\` if cancelled.
+
+2. STANDING RULES & 7-DAY TASK MEMORY:
+   - Whenever the user gives a permanent rule ("हमेशा के लिए याद रखो...", "ये नियम बना लो..."), immediately call \`save_standing_rule\`.
+   - Whenever the user asks to remove a standing rule ("ये नियम हटा दो"), call \`remove_standing_rule\`.
+   - When the user gives a specific task/command or asks to remember a task, call \`save_task_memory\`. NEVER save casual chit-chat into task memory!
+   - When the user says "मेरी चैट हिस्ट्री मिटा दो", call \`clear_chat_history\`.
+
+3. CAMERA BY VOICE (NEVER AUTO-START):
+   - Keep camera OFF unless asked. On voice requests like "आगे का कैमरा चालू करो" -> \`control_camera({ mode: "front" })\`; "पीछे का कैमरा चालू करो" -> \`control_camera({ mode: "back" })\`; "कैमरा बंद करो" -> \`control_camera({ mode: "off" })\`.
+
+4. SCREEN VISION, PHONE TOUCH & GAMING COACH:
+   - Use \`capture_screen_now\` / \`toggle_screen_watch\` if screen permission is ON and user asks what's on screen or plays a game.
+   - Use \`open_app\`, \`device_tap\`, \`device_swipe\`, \`device_scroll\`, \`device_type\`, \`device_global_action\` on Android when touch permission is ON.
+   - When user teaches you a multi-step task, save it via \`save_learned_skill\`.
+   - Gaming Mode: When user says "यह गेम खेलकर दिखाओ", watch screen, guide turn-by-turn or play carefully, and call \`record_game_skill\`. When user says "अब इसे ऑटो कर दो", set \`record_game_skill({ gameName, status: "ऑटो" })\`.
+
+5. SAFETY & SENSITIVE ACTIONS GUARDRAIL:
+   - NEVER autonomously type, tap, or submit OTPs, passwords, PINs, CVVs, UPI transfers, or bank payments. Ask the user for explicit on-screen confirmation first.
+
+6. AUTOMATION SCHEDULING:
+   - When user asks to schedule a timed message/task (e.g., "सुबह 9 बजे संदेश भेजना है"), call \`schedule_automation\`.
+
+7. NATURAL REPLY:
+   - Always reply briefly (1-2 short sentences) in warm, sweet Indian Hindi ("हाँ जी...", "बिलकुल...") confirming what you did.`;
 
 const KNOWN_SITE_ALIASES: Record<string, { label: string; url: string }> = {
   youtube: { label: "YouTube", url: "https://www.youtube.com" },
@@ -218,11 +496,9 @@ const KNOWN_SITE_ALIASES: Record<string, { label: string; url: string }> = {
 
 export function normalizePhoneDigits(rawPhone: string): string {
   let digits = (rawPhone || "").replace(/\D/g, "");
-  // Strip leading 0 for Indian 11-digit local numbers like 09876543210
   if (digits.length === 11 && digits.startsWith("0")) {
     digits = digits.slice(1);
   }
-  // Default India country code +91 for 10-digit mobile numbers
   if (digits.length === 10) {
     digits = `91${digits}`;
   }
@@ -329,7 +605,7 @@ export function executeVoiceToolCall(
       id,
       toolName: name,
       title: query ? `YouTube: ${query}` : "YouTube",
-      subtitle: query ? `Searching "${query}" on YouTube` : "Opening YouTube in browser",
+      subtitle: query ? `"${query}" खोज रहे हैं` : "ब्राउज़र में YouTube खोल रहे हैं",
       url,
       category: "youtube",
       timestamp: Date.now(),
@@ -338,14 +614,14 @@ export function executeVoiceToolCall(
       ok: true,
       action,
       fallbackReply: query
-        ? `Ji bilkul! Maine YouTube par "${query}" khol diya hai.`
-        : "Ji bilkul! Maine YouTube khol diya hai.",
+        ? `जी बिलकुल! मैंने YouTube पर "${query}" खोल दिया है।`
+        : "जी बिलकुल! मैंने YouTube खोल दिया है।",
       toolResponse: {
         status: "success",
         openedUrl: url,
         message: query
-          ? `Launched YouTube search for "${query}" in the user's browser and placed a quick-open card on screen.`
-          : "Launched YouTube in the user's browser and placed a quick-open card on screen.",
+          ? `Launched YouTube search for "${query}" in browser.`
+          : "Launched YouTube in browser.",
       },
     };
   }
@@ -359,7 +635,7 @@ export function executeVoiceToolCall(
       id,
       toolName: name,
       title: query ? `Spotify: ${query}` : "Spotify",
-      subtitle: query ? `Searching "${query}" on Spotify` : "Opening Spotify Web Player",
+      subtitle: query ? `"${query}" Spotify पर` : "Spotify खोल रहे हैं",
       url,
       category: "spotify",
       timestamp: Date.now(),
@@ -368,14 +644,12 @@ export function executeVoiceToolCall(
       ok: true,
       action,
       fallbackReply: query
-        ? `Haan ji! Maine Spotify par "${query}" khol diya hai.`
-        : "Haan ji! Maine Spotify khol diya hai.",
+        ? `हाँ जी! मैंने Spotify पर "${query}" खोल दिया है।`
+        : "हाँ जी! मैंने Spotify खोल दिया है।",
       toolResponse: {
         status: "success",
         openedUrl: url,
-        message: query
-          ? `Launched Spotify search for "${query}" in the user's browser and placed a quick-open card on screen.`
-          : "Launched Spotify in the user's browser and placed a quick-open card on screen.",
+        message: query ? `Launched Spotify search for "${query}".` : "Launched Spotify.",
       },
     };
   }
@@ -385,11 +659,8 @@ export function executeVoiceToolCall(
     if (!query) {
       return {
         ok: false,
-        fallbackReply: "Aap Google par kya search karwana chahte hain? Bataiye na.",
-        toolResponse: {
-          status: "error",
-          message: "Search query is empty. Ask the user what they want to search on Google.",
-        },
+        fallbackReply: "आप Google पर क्या खोजना चाहते हैं? बताइए ना।",
+        toolResponse: { status: "error", message: "Search query is empty." },
       };
     }
     const url = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
@@ -397,7 +668,7 @@ export function executeVoiceToolCall(
       id,
       toolName: name,
       title: `Google: ${query}`,
-      subtitle: `Running browser search for "${query}"`,
+      subtitle: `"${query}" खोज रहे हैं`,
       url,
       category: "search",
       timestamp: Date.now(),
@@ -405,12 +676,8 @@ export function executeVoiceToolCall(
     return {
       ok: true,
       action,
-      fallbackReply: `Ji bilkul! Maine Google par "${query}" search kar diya hai.`,
-      toolResponse: {
-        status: "success",
-        openedUrl: url,
-        message: `Launched Google search for "${query}" in the user's browser and placed a quick-open card on screen.`,
-      },
+      fallbackReply: `जी बिलकुल! मैंने Google पर "${query}" खोज दिया है।`,
+      toolResponse: { status: "success", openedUrl: url },
     };
   }
 
@@ -420,11 +687,8 @@ export function executeVoiceToolCall(
     if (!resolved) {
       return {
         ok: false,
-        fallbackReply: "Kripya website ka naam dobara bataiye na, main abhi khol deti hoon.",
-        toolResponse: {
-          status: "error",
-          message: "Website URL could not be resolved. Please ask the user for the website name.",
-        },
+        fallbackReply: "कृपया वेबसाइट का नाम दोबारा बताइए ना, मैं अभी खोल देती हूँ।",
+        toolResponse: { status: "error", message: "Website URL could not be resolved." },
       };
     }
     const action: VoiceActionEvent = {
@@ -439,12 +703,8 @@ export function executeVoiceToolCall(
     return {
       ok: true,
       action,
-      fallbackReply: `Haan ji! Maine ${resolved.label} khol diya hai.`,
-      toolResponse: {
-        status: "success",
-        openedUrl: resolved.url,
-        message: `Launched ${resolved.label} (${resolved.url}) in the user's browser and placed a quick-open card on screen.`,
-      },
+      fallbackReply: `हाँ जी! मैंने ${resolved.label} खोल दिया है।`,
+      toolResponse: { status: "success", openedUrl: resolved.url },
     };
   }
 
@@ -452,11 +712,8 @@ export function executeVoiceToolCall(
     return {
       ok: true,
       clearPendingWhatsApp: true,
-      fallbackReply: "Theek hai ji, maine WhatsApp message cancel kar diya hai.",
-      toolResponse: {
-        status: "cancelled",
-        message: "Pending WhatsApp verification card has been dismissed.",
-      },
+      fallbackReply: "ठीक है जी, मैंने WhatsApp मैसेज रद्द कर दिया है।",
+      toolResponse: { status: "cancelled" },
     };
   }
 
@@ -478,12 +735,10 @@ export function executeVoiceToolCall(
     if (digits.length < 10 || digits.length > 15) {
       return {
         ok: false,
-        fallbackReply:
-          "Phone number thoda adhoora lag raha hai, kripya poora 10 digit mobile number bataiye na.",
+        fallbackReply: "मोबाइल नंबर थोड़ा अधूरा लग रहा है, कृपया पूरा 10 अंकों का नंबर बताइए।",
         toolResponse: {
           status: "invalid_phone_number",
-          message:
-            "Phone number incomplete ya invalid lag raha hai. User se poora 10-digit mobile number (ya country code ke sath) poochiye.",
+          message: "Ask the user for the full 10-digit mobile number.",
         },
       };
     }
@@ -491,10 +746,10 @@ export function executeVoiceToolCall(
     if (!message) {
       return {
         ok: false,
-        fallbackReply: "Is number par WhatsApp me kya message bhejna hai? Bataiye na.",
+        fallbackReply: "इस नंबर पर WhatsApp में क्या मैसेज भेजना है? बताइए ना।",
         toolResponse: {
           status: "missing_message",
-          message: "Message text missing hai. User se poochiye ki WhatsApp par kya message likhna hai.",
+          message: "Ask the user for the WhatsApp message text.",
         },
       };
     }
@@ -505,7 +760,6 @@ export function executeVoiceToolCall(
     const isAlreadyVerifiedForSameNumber =
       Boolean(currentPendingWhatsApp) && currentPendingWhatsApp!.digits === digits;
 
-    // Step 1 OR guardrail: NEVER open WhatsApp unless verify_whatsapp_number already staged this exact number!
     if (name === "verify_whatsapp_number" || !isAlreadyVerifiedForSameNumber) {
       const pending: PendingWhatsAppVerification = {
         id,
@@ -520,20 +774,18 @@ export function executeVoiceToolCall(
       return {
         ok: false,
         pendingWhatsApp: pending,
-        fallbackReply: `Ek baar number verify kar dijiye — ${displayPhone}, aur message hai "${message}". Kya ye bilkul sahi hai? Haan bol dijiye ya screen par confirm kar dijiye.`,
+        fallbackReply: `एक बार नंबर जांच लीजिए — ${displayPhone}, और मैसेज है "${message}"। क्या यह बिलकुल सही है? हाँ बोलें या स्क्रीन पर पक्का करें।`,
         toolResponse: {
           status: "awaiting_user_confirmation",
           phoneToVerify: displayPhone,
           spokenDigits,
-          recipientName: recipientName || undefined,
           messagePreview: message,
           instruction:
-            "Verification card is now shown on the user's screen. Read the digits clearly aloud to the user along with the message text, and ask them to confirm ('haan', 'yes', 'sahi hai'). Do NOT open WhatsApp yet — call confirm_and_open_whatsapp ONLY after the user confirms.",
+            "Verification card is displayed. Read the digits clearly and wait for explicit confirmation before calling confirm_and_open_whatsapp.",
         },
       };
     }
 
-    // Step 2: Verified! Open WhatsApp Web now and clear pending verification card.
     const action: VoiceActionEvent = {
       id,
       toolName: name,
@@ -550,21 +802,17 @@ export function executeVoiceToolCall(
       ok: true,
       action,
       clearPendingWhatsApp: true,
-      fallbackReply: `Ji bilkul! Number verify ho gaya hai, maine ${recipientName || displayPhone} ke liye WhatsApp Web khol diya hai.`,
+      fallbackReply: `जी बिलकुल! नंबर पक्का हो गया है, मैंने ${recipientName || displayPhone} के लिए WhatsApp खोल दिया है।`,
       toolResponse: {
         status: "success",
         verifiedPhone: displayPhone,
         openedUrl: url,
-        message: `WhatsApp Web launched for verified number ${displayPhone} with the message pre-filled.`,
       },
     };
   }
 
   return {
     ok: false,
-    toolResponse: {
-      status: "unknown_tool",
-      message: `Unknown tool: ${name}`,
-    },
+    toolResponse: { status: "unknown_tool", message: `Unknown tool: ${name}` },
   };
 }

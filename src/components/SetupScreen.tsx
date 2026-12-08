@@ -45,6 +45,7 @@ CRITICAL HUMAN-LIKE RULES:
 export default function SetupScreen({ onComplete, onCancel, initialConfig }: SetupScreenProps) {
   const [apiKey, setApiKey] = useState(initialConfig?.apiKey || "");
   const [serverUrl, setServerUrl] = useState(initialConfig?.serverUrl || "");
+  const [serverToken, setServerToken] = useState(initialConfig?.serverToken || "");
   const [userName, setUserName] = useState(initialConfig?.userName || "Ashwani");
   const [assistantName, setAssistantName] = useState(initialConfig?.assistantName || "Zoya");
   const initialVoice = initialConfig?.voiceName === "Aoede" ? "Aoede" : "Kore";
@@ -58,11 +59,11 @@ export default function SetupScreen({ onComplete, onCancel, initialConfig }: Set
     setErrorMsg("");
 
     if (!userName.trim()) {
-      setErrorMsg("Please enter your name.");
+      setErrorMsg("कृपया अपना नाम लिखें।");
       return;
     }
     if (!assistantName.trim()) {
-      setErrorMsg("Please enter the assistant name.");
+      setErrorMsg("कृपया साथी का नाम लिखें।");
       return;
     }
 
@@ -74,6 +75,7 @@ export default function SetupScreen({ onComplete, onCancel, initialConfig }: Set
     onComplete({
       apiKey: apiKey.trim() || undefined,
       serverUrl: serverUrl.trim().replace(/\/+$/, "") || undefined,
+      serverToken: serverToken.trim() || undefined,
       userName: userName.trim(),
       assistantName: assistantName.trim(),
       voiceName,
@@ -95,14 +97,13 @@ export default function SetupScreen({ onComplete, onCancel, initialConfig }: Set
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md bg-[#181A22] border border-white/10 rounded-[28px] shadow-2xl shadow-black/90 flex flex-col max-h-[92dvh] overflow-hidden relative"
       >
-        {/* Top Gradient Banner (matches Setup Screen reference) */}
         <div className="shrink-0 bg-gradient-to-r from-violet-600 via-pink-500 to-orange-500 px-6 py-5 flex items-start justify-between gap-3">
           <div>
             <h1 className="text-lg sm:text-xl font-bold text-white tracking-wide">
-              {initialConfig ? "Personalise your companion" : "Set up your companion"}
+              {initialConfig ? "अपनी पसंद के अनुसार बदलें" : "अपनी साथी सेट करें"}
             </h1>
             <p className="text-xs text-white/85 mt-0.5">
-              Make her yours in a minute
+              नाम, आवाज़ और API Key एक मिनट में चुनें
             </p>
           </div>
 
@@ -111,15 +112,14 @@ export default function SetupScreen({ onComplete, onCancel, initialConfig }: Set
               type="button"
               onClick={onCancel}
               className="w-8 h-8 rounded-full bg-black/20 hover:bg-black/35 text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-              title="Close"
-              aria-label="Close"
+              title="बंद करें"
+              aria-label="बंद करें"
             >
               <X size={16} />
             </button>
           )}
         </div>
 
-        {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 flex flex-col overflow-hidden">
           <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-4">
             {errorMsg && (
@@ -128,39 +128,30 @@ export default function SetupScreen({ onComplete, onCancel, initialConfig }: Set
               </div>
             )}
 
-            {/* Your Name */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-white/80">
-                Your name
-              </label>
+              <label className="block text-xs font-medium text-white/80">आपका नाम</label>
               <input
                 type="text"
                 value={userName}
                 onChange={(e) => setUserName(e.target.value)}
-                placeholder="e.g., Ashwani"
+                placeholder="जैसे: Ashwani"
                 className="w-full bg-[#11131A] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-pink-500/70 transition-colors"
               />
             </div>
 
-            {/* Assistant Name */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-white/80">
-                Assistant name
-              </label>
+              <label className="block text-xs font-medium text-white/80">साथी का नाम</label>
               <input
                 type="text"
                 value={assistantName}
                 onChange={(e) => setAssistantName(e.target.value)}
-                placeholder="e.g., Zoya, Maya, Tara"
+                placeholder="जैसे: Zoya"
                 className="w-full bg-[#11131A] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-cyan-500/70 transition-colors"
               />
             </div>
 
-            {/* Voice Selection Pills */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-white/80">
-                Voice
-              </label>
+              <label className="block text-xs font-medium text-white/80">आवाज़ चुनें</label>
               <div className="grid grid-cols-2 gap-2.5">
                 {VOICE_OPTIONS.map((v) => {
                   const isSelected = voiceName === v.id;
@@ -182,16 +173,13 @@ export default function SetupScreen({ onComplete, onCancel, initialConfig }: Set
               </div>
             </div>
 
-            {/* API Key */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-white/80">
-                API key
-              </label>
+              <label className="block text-xs font-medium text-white/80">Gemini API Key</label>
               <input
                 type="password"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
-                placeholder="AIzaSy... (leave blank to use server key)"
+                placeholder="AIzaSy... (सर्वर की हो तो खाली छोड़ सकते हैं)"
                 className="w-full bg-[#11131A] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-violet-500/70 transition-colors font-mono"
               />
             </div>
@@ -199,34 +187,45 @@ export default function SetupScreen({ onComplete, onCancel, initialConfig }: Set
             {runningNative && (
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium text-white/80">
-                  Server URL (optional)
+                  सर्वर URL (वैकल्पिक)
                 </label>
                 <input
                   type="url"
                   value={serverUrl}
                   onChange={(e) => setServerUrl(e.target.value)}
-                  placeholder="https://your-app-url (or use API key above)"
+                  placeholder="https://your-app-url (या ऊपर API Key डालें)"
                   className="w-full bg-[#11131A] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-cyan-500/70 transition-colors font-mono"
                 />
               </div>
             )}
 
-            {/* Personality */}
+            {(runningNative || serverUrl.trim().length > 0 || serverToken.trim().length > 0) && (
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-white/80">
+                  सर्वर टोकन (वैकल्पिक)
+                </label>
+                <input
+                  type="password"
+                  value={serverToken}
+                  onChange={(e) => setServerToken(e.target.value)}
+                  placeholder="अगर सर्वर पर API_AUTH_TOKEN सेट हो"
+                  className="w-full bg-[#11131A] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-cyan-500/70 transition-colors font-mono"
+                />
+              </div>
+            )}
+
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-white/80">
-                Personality
-              </label>
+              <label className="block text-xs font-medium text-white/80">स्वभाव और निर्देश</label>
               <textarea
                 value={systemPrompt}
                 onChange={(e) => setSystemPrompt(e.target.value)}
-                placeholder="Leave blank to use her default sweet Indian companion personality..."
+                placeholder="डिफ़ॉल्ट प्यारी भारतीय साथी वाला स्वभाव रखने के लिए इसे खाली छोड़ दें..."
                 rows={3}
                 className="w-full bg-[#11131A] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-pink-500/70 transition-colors leading-relaxed resize-y"
               />
             </div>
           </div>
 
-          {/* Footer CTA */}
           <div className="shrink-0 px-5 pb-5 pt-2 sm:px-6 sm:pb-6 flex items-center gap-3">
             {onCancel && (
               <button
@@ -234,14 +233,14 @@ export default function SetupScreen({ onComplete, onCancel, initialConfig }: Set
                 onClick={onCancel}
                 className="px-4 py-3 rounded-2xl bg-white/5 hover:bg-white/10 text-white/75 text-sm font-medium border border-white/10 transition-colors cursor-pointer"
               >
-                Cancel
+                रद्द करें
               </button>
             )}
             <button
               type="submit"
               className="flex-1 py-3 px-6 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-500 to-pink-500 hover:from-violet-500 hover:to-pink-400 text-white font-semibold text-sm shadow-lg shadow-pink-500/25 transition-all active:scale-[0.98] cursor-pointer text-center"
             >
-              {initialConfig ? "Save Changes" : "Start Chatting"}
+              {initialConfig ? "बदलाव सेव करें" : "बात शुरू करें"}
             </button>
           </div>
         </form>

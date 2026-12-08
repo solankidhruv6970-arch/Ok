@@ -7,6 +7,10 @@ import {
 export interface ProcessedTextCommand {
   matched: boolean;
   result?: VoiceToolExecutionResult;
+  customToolCall?: {
+    name: string;
+    args: Record<string, any>;
+  };
 }
 
 export function processCommand(
@@ -16,9 +20,9 @@ export function processCommand(
   const raw = command.trim();
   const lowerCmd = raw.toLowerCase();
 
-  // If a WhatsApp verification is currently pending, handle quick text confirmation or cancellation
+  // Pending WhatsApp verification confirmation / cancellation
   if (pendingWhatsApp) {
-    if (/^(haan|han|yes|yep|yeah|sahi hai|theek hai|thik hai|confirm|bhej do|send|ok|okay)\b/i.test(lowerCmd)) {
+    if (/^(haan|han|हाँ|yes|yep|yeah|sahi hai|theek hai|thik hai|confirm|bhej do|send|ok|okay)\b/i.test(lowerCmd)) {
       return {
         matched: true,
         result: executeVoiceToolCall(
@@ -32,7 +36,7 @@ export function processCommand(
         ),
       };
     }
-    if (/^(nahi|no|cancel|mat bhejo|rehne do|stop)\b/i.test(lowerCmd)) {
+    if (/^(nahi|नहीं|no|cancel|mat bhejo|rehne do|stop)\b/i.test(lowerCmd)) {
       return {
         matched: true,
         result: executeVoiceToolCall("cancel_whatsapp_draft", {}, pendingWhatsApp),
@@ -40,7 +44,35 @@ export function processCommand(
     }
   }
 
-  // WhatsApp: always stage verification first (never bypass number verification)
+  // Camera voice/text commands
+  if (/आगे का कैमरा|front camera.*(on|chalu|kholo|start)/i.test(raw)) {
+    return {
+      matched: true,
+      customToolCall: { name: "control_camera", args: { mode: "front" } },
+    };
+  }
+  if (/पीछे का कैमरा|back camera.*(on|chalu|kholo|start)/i.test(raw)) {
+    return {
+      matched: true,
+      customToolCall: { name: "control_camera", args: { mode: "back" } },
+    };
+  }
+  if (/कैमरा बंद|camera.*(off|band|close|stop)/i.test(raw)) {
+    return {
+      matched: true,
+      customToolCall: { name: "control_camera", args: { mode: "off" } },
+    };
+  }
+
+  // Clear chat history direct command
+  if (/मेरी चैट हिस्ट्री मिटा दो|clear chat history/i.test(raw)) {
+    return {
+      matched: true,
+      customToolCall: { name: "clear_chat_history", args: { includeGamingSkills: false } },
+    };
+  }
+
+  // WhatsApp: always stage verification first
   const waMatch =
     raw.match(
       /(?:send\s+(?:a\s+)?)?whatsapp\s+(?:message\s+)?to\s+([\d+\-\s]{10,18})\s+(?:saying|message|that|:)\s+(.+)$/i

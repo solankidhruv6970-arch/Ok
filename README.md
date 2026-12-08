@@ -6,10 +6,10 @@ A dark, neon-accented, installable Progressive Web App (PWA) and Android APK voi
 
 - **Frontend:** React, Vite, TypeScript, Tailwind CSS (`Rajdhani` + `Share Tech Mono`), `motion`, `lucide-react`, and `vite-plugin-pwa`.
 - **Android Native Bridge:** Capacitor 8 (`com.zoya.virtualcompanion`) with native microphone audio capture permissions (`RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`), dark `#0A0C10` system UI, and adaptive launcher icons.
-- **Backend (`server.ts`):** Express server + `ws` WebSocket bridge (`/api/live-ws`) that keeps `GEMINI_API_KEY` strictly on the server (with optional standalone direct Gemini API fallback in APK mode when a key is entered in Settings).
-- **Gemini Models:**
-  - **Live Bidirectional Audio (`v1beta`):** `gemini-3.8-live`
-  - **Text Chat & Streaming SSE:** `gemini-4-hydrogen`
+- **Backend (`server.ts`):** Express server + `ws` WebSocket bridge (`/api/live-ws`) with per-IP rate limiting, optional `API_AUTH_TOKEN` bearer authentication, and server-side `GEMINI_API_KEY` protection (with optional standalone direct Gemini API fallback in APK mode when a key is entered in Settings).
+- **Gemini Models (configurable via `.env` / `src/config/geminiModels.ts`):**
+  - **Live Bidirectional Audio & Vision (`v1beta`):** `gemini-4-live`
+  - **Text Chat, Vision & Streaming SSE:** `gemini-4-hydrogen` (fallback: `gemini-3.1-flash-lite`)
   - **Text-to-Speech (`v1beta`):** `gemini-3.8-flash-lite-tts` (`Kore` & `Aoede` female voices)
 
 ## Features
@@ -17,6 +17,8 @@ A dark, neon-accented, installable Progressive Web App (PWA) and Android APK voi
 - **Real-Time Voice Companion:** Full-duplex 16kHz microphone capture & 24kHz PCM audio playback with voice activity detection and conversational barge-in.
 - **3D Atom Visualizer:** Reactive neon orb and orbital rings reflecting Idle, Listening, Replying, Speaking, and Reconnecting states.
 - **Voice Selection & Preview:** Choose between `Kore (मोहिनी)` and `Aoede (सुरीली)` with instant audio preview playback.
+- **Memory, Rules & Gaming Skills:** 7-day auto-expiring task memory, permanent spoken standing rules, unified chat & session log, and persistent game coaching/skill memory.
+- **Permissions, Camera & Android Automation:** Front/back camera voice control and native Capacitor 8 Android plugin (`ZoyaAgent`) for MediaProjection screen vision, Accessibility gestures, and exact AlarmManager scheduling.
 - **Topic & Script Focus:** Set custom conversation topics, roleplay scenarios, or notes that dynamically steer the active session.
 - **Voice Browser Actions:** Open YouTube, Spotify, Google Search, arbitrary websites, and stage two-step verified WhatsApp Web drafts.
 - **Session-Synced Video Background:** Upload a custom video wallpaper persisted locally and synchronized to active voice sessions.

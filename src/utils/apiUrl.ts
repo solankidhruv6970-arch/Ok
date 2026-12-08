@@ -19,8 +19,6 @@ export function getApiBaseUrl(customServerUrl?: string): string {
     return envUrl;
   }
 
-  // On web, relative "/api/..." hits the same-origin Express server.
-  // On native APK without a configured serverUrl, return "" so callers know no remote server is configured.
   return "";
 }
 
@@ -32,7 +30,6 @@ export function buildApiUrl(path: string, customServerUrl?: string): string | nu
     return `${base}${normalizedPath}`;
   }
 
-  // Inside native Capacitor WebView, window.location.origin is https://localhost (no local Express server).
   if (isNativeApp()) {
     return null;
   }
@@ -40,22 +37,28 @@ export function buildApiUrl(path: string, customServerUrl?: string): string | nu
   return normalizedPath;
 }
 
-export function buildLiveWsUrl(customServerUrl?: string): string | null {
+export function buildLiveWsUrl(customServerUrl?: string, serverToken?: string): string | null {
+  let wsBase: string | null = null;
   const base = getApiBaseUrl(customServerUrl);
+
   if (base) {
     try {
       const parsed = new URL(base);
       const wsProtocol = parsed.protocol === "https:" ? "wss:" : "ws:";
-      return `${wsProtocol}//${parsed.host}/api/live-ws`;
+      wsBase = `${wsProtocol}//${parsed.host}/api/live-ws`;
     } catch {
       return null;
     }
-  }
-
-  if (isNativeApp()) {
+  } else if (isNativeApp()) {
     return null;
+  } else {
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    wsBase = `${protocol}//${window.location.host}/api/live-ws`;
   }
 
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${protocol}//${window.location.host}/api/live-ws`;
+  const cleanToken = (serverToken || "").trim();
+  if (cleanToken && wsBase) {
+    return `${wsBase}?token=${encodeURIComponent(cleanToken)}`;
+  }
+  return wsBase;
 }

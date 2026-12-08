@@ -1,7 +1,7 @@
 {
-  "name": "react-example",
+  "name": "zoya",
   "private": true,
-  "version": "2.7.15",
+  "version": "2.7.16",
   "type": "module",
   "scripts": {
     "predev": "node scripts/generate-build-info.cjs",
@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
+    "test": "node scripts/smoke-test.mjs",
     "cap:sync": "npm run build && npx cap sync android",
     "apk:build": "npm run build && npx cap sync android && cd android && ./gradlew assembleDebug"
   },
@@ -33,7 +34,6 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwind-merge": "^3.5.0",
-    "vite": "^6.2.0",
     "ws": "^8.22.2"
   },
   "devDependencies": {
