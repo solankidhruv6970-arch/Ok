@@ -24,12 +24,15 @@ export interface PermissionSettings {
   mic: boolean;
   frontCamera: boolean;
   backCamera: boolean;
+  voicePurification?: boolean;
 }
 
 export interface NativePermissionStatus {
   isNative: boolean;
   micGranted: boolean;
   cameraGranted: boolean;
+  contactsGranted?: boolean;
+  callPhoneGranted?: boolean;
   accessibilityEnabled: boolean;
   screenCaptureActive: boolean;
   exactAlarmsAllowed: boolean;

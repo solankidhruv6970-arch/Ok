@@ -11,6 +11,7 @@ import {
   Search,
   Globe,
   ShieldCheck,
+  PhoneCall,
 } from "lucide-react";
 import {
   VoiceActionEvent,
@@ -102,6 +103,12 @@ export default function VoiceActionOverlay({
           icon: <MessageCircle size={18} className="text-green-400" />,
           border: "border-green-500/35",
           btnBg: "bg-green-500 hover:bg-green-600 text-black font-semibold",
+        };
+      case "call":
+        return {
+          icon: <PhoneCall size={18} className="text-emerald-400" />,
+          border: "border-emerald-500/40",
+          btnBg: "bg-emerald-500 hover:bg-emerald-600 text-black font-semibold",
         };
       default:
         return {

@@ -42,13 +42,18 @@ function writeJson<T>(key: string, value: T): void {
 }
 
 export function loadPermissionPrefs(): PermissionSettings {
-  return readJson<PermissionSettings>(KEYS.PERMISSIONS, {
+  const loaded = readJson<PermissionSettings>(KEYS.PERMISSIONS, {
     screenVision: false,
     touchControl: false,
     mic: true,
     frontCamera: false,
     backCamera: false,
+    voicePurification: true,
   });
+  return {
+    ...loaded,
+    voicePurification: loaded.voicePurification !== false,
+  };
 }
 
 export function savePermissionPrefs(next: PermissionSettings): PermissionSettings {

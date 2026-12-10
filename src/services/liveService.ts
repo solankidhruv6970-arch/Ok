@@ -13,6 +13,13 @@ import {
   VoiceActionEvent,
   PendingWhatsAppVerification,
 } from "./voiceActions";
+import { setNativeVoiceAudioMode } from "./nativeAgent";
+import {
+  acquirePurifiedMicStream,
+  AdaptiveVoicePurifier,
+  createVoicePurificationChain,
+  VoicePurificationChain,
+} from "../utils/voicePurifier";
 
 // Cache confirmed backend server capability by serverUrl
 let cachedServerBridgeKey: string | null = null;
@@ -168,11 +175,13 @@ export class LiveSessionManager {
   private residualAudioBytes: Uint8Array | null = null;
   private isUserSpeaking: boolean = false;
 
-  // Audio capture
+  // Audio capture & Voice Purification DSP
   private audioContext: AudioContext | null = null;
   private mediaStream: MediaStream | null = null;
   private processor: ScriptProcessorNode | null = null;
   private source: MediaStreamAudioSourceNode | null = null;
+  private purifierChain: VoicePurificationChain | null = null;
+  private adaptivePurifier: AdaptiveVoicePurifier = new AdaptiveVoicePurifier();
 
   // Audio playback state
   private playbackContext: AudioContext | null = null;
@@ -186,6 +195,7 @@ export class LiveSessionManager {
 
   public isMuted: boolean = false;
   public volume: number = 1.0;
+  public voicePurificationEnabled: boolean = true;
 
   // Voice command & WhatsApp verification state
   private pendingWhatsApp: PendingWhatsAppVerification | null = null;
@@ -291,24 +301,20 @@ export class LiveSessionManager {
       this.playbackGain.connect(this.playbackContext.destination);
       this.nextPlayTime = this.playbackContext.currentTime;
 
-      // 2. Acquire Microphone with aggressive echo cancellation and noise suppression
-      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
-        throw new Error("Microphone capture is unavailable in this Android WebView or browser.");
-      }
+      // 2. Enable native Android communication audio mode (hardware AEC + noise suppression)
+      await setNativeVoiceAudioMode(true);
 
+      // 3. Acquire Microphone with Cloud-AI voiceIsolation + aggressive echo cancellation
       if (!this.mediaStream) {
-        this.mediaStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            channelCount: 1,
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-          },
-        });
+        this.mediaStream = await acquirePurifiedMicStream(this.voicePurificationEnabled);
       }
 
       if (!this.source && this.mediaStream && this.audioContext) {
+        this.adaptivePurifier.reset();
         this.source = this.audioContext.createMediaStreamSource(this.mediaStream);
+        this.purifierChain = this.voicePurificationEnabled
+          ? createVoicePurificationChain(this.audioContext, this.source)
+          : null;
         this.processor = this.audioContext.createScriptProcessor(2048, 1, 1);
 
         this.processor.onaudioprocess = (e) => {
@@ -316,40 +322,41 @@ export class LiveSessionManager {
 
           const inputData = e.inputBuffer.getChannelData(0);
 
-          // 1. Calculate volume energy (RMS) for UI feedback
-          let sumSquares = 0;
-          for (let i = 0; i < inputData.length; i++) {
-            sumSquares += inputData[i] * inputData[i];
-          }
-          const rms = Math.sqrt(sumSquares / inputData.length);
-          this.onAudioLevel(rms);
+          // Apply adaptive spectral-band voice gate + phone speaker echo shield
+          const purified = this.adaptivePurifier.processFrame(
+            inputData,
+            this.isPlaying,
+            this.voicePurificationEnabled
+          );
 
-          // 2. Real-time Barge-in interruption check:
-          if (this.isPlaying) {
-            if (rms > 0.038) {
-              // User interrupts! Cut off playback instantly and listen to user
-              this.stopPlayback();
-              this.onStateChange("listening");
-            } else {
-              // Companion is speaking and user is quiet: skip sending echo/speaker bleed to server
-              return;
-            }
+          // Only illuminate mic indicator for isolated human voice, not ambient noise
+          this.onAudioLevel(purified.isSpeech ? purified.rms : 0);
+
+          // Real-time Barge-in interruption check (requires clear sustained human speech)
+          if (purified.bargeInTriggered) {
+            this.stopPlayback();
+            this.onStateChange("listening");
           }
 
-          // 3. User voice detection: track speaking state for immediate status change
-          if (rms > 0.015) {
+          if (!purified.sendAudio) {
+            return;
+          }
+
+          if (purified.isSpeech) {
             if (!this.isUserSpeaking) {
               this.isUserSpeaking = true;
               this.onStateChange("listening");
             }
+          } else {
+            this.isUserSpeaking = false;
           }
 
-          // 4. Downsample to clean 16000Hz PCM16 & Base64 encode
-          const pcm16 = downsampleTo16k(inputData, this.audioContext?.sampleRate || 16000);
+          // Downsample purified signal to clean 16000Hz PCM16 & Base64 encode
+          const pcm16 = downsampleTo16k(purified.samples, this.audioContext?.sampleRate || 16000);
           const uint8 = new Uint8Array(pcm16.buffer, pcm16.byteOffset, pcm16.byteLength);
           const base64Data = uint8ToBase64(uint8);
 
-          // 5. Stream continuous audio over the active Live WebSocket
+          // Stream continuous purified audio over the active Live WebSocket
           try {
             if (this.connectionMode === "server-bridge") {
               this.activeWs.send(
@@ -375,7 +382,8 @@ export class LiveSessionManager {
           }
         };
 
-        this.source.connect(this.processor);
+        const captureNode = this.purifierChain ? this.purifierChain.outputNode : this.source;
+        captureNode.connect(this.processor);
         const muteGain = this.audioContext.createGain();
         muteGain.gain.value = 0;
         this.processor.connect(muteGain);
@@ -611,10 +619,10 @@ export class LiveSessionManager {
               realtimeInputConfig: {
                 automaticActivityDetection: {
                   disabled: false,
-                  startOfSpeechSensitivity: "START_SENSITIVITY_HIGH",
+                  startOfSpeechSensitivity: "START_SENSITIVITY_LOW",
                   endOfSpeechSensitivity: "END_SENSITIVITY_HIGH",
-                  silenceDurationMs: 250,
-                  prefixPaddingMs: 80,
+                  silenceDurationMs: 360,
+                  prefixPaddingMs: 140,
                 },
                 activityHandling: "START_OF_ACTIVITY_INTERRUPTS",
               },
@@ -1047,6 +1055,7 @@ export class LiveSessionManager {
     }
     this.isPlaying = false;
     this.residualAudioBytes = null;
+    this.adaptivePurifier.notifyPlaybackStopped();
   }
 
   stop() {
@@ -1068,14 +1077,21 @@ export class LiveSessionManager {
       this.processor.disconnect();
       this.processor = null;
     }
+    if (this.purifierChain) {
+      this.purifierChain.disconnect();
+      this.purifierChain = null;
+    }
     if (this.source) {
       this.source.disconnect();
       this.source = null;
     }
+    this.adaptivePurifier.reset();
     if (this.mediaStream) {
       this.mediaStream.getTracks().forEach((t) => t.stop());
       this.mediaStream = null;
     }
+
+    setNativeVoiceAudioMode(false).catch(() => {});
 
     this.stopPlayback();
 

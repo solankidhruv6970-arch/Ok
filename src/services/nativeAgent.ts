@@ -25,6 +25,22 @@ export interface ZoyaAgentPluginInterface {
     triggerAtMillis: number;
   }): Promise<{ ok: boolean; error?: string }>;
   cancelAutomation(options: { id: string }): Promise<{ ok: boolean }>;
+  setVoiceAudioMode(options: { active: boolean }): Promise<{ ok: boolean; error?: string }>;
+  requestCallPermissions(): Promise<{ contactsGranted: boolean; callPhoneGranted: boolean }>;
+  callContact(options: {
+    query: string;
+    variants?: string[];
+  }): Promise<{
+    ok: boolean;
+    mode?: "call" | "dial";
+    contactName?: string;
+    phoneNumber?: string;
+    ambiguous?: boolean;
+    matches?: string[];
+    notFound?: boolean;
+    permissionDenied?: boolean;
+    error?: string;
+  }>;
 }
 
 const ZoyaAgent = registerPlugin<ZoyaAgentPluginInterface>("ZoyaAgent");
@@ -75,6 +91,8 @@ export async function getNativePermissionStatus(): Promise<NativePermissionStatu
       isNative: false,
       micGranted,
       cameraGranted,
+      contactsGranted: false,
+      callPhoneGranted: false,
       accessibilityEnabled: false,
       screenCaptureActive: false,
       exactAlarmsAllowed: false,
@@ -90,6 +108,8 @@ export async function getNativePermissionStatus(): Promise<NativePermissionStatu
       isNative: true,
       micGranted: false,
       cameraGranted: false,
+      contactsGranted: false,
+      callPhoneGranted: false,
       accessibilityEnabled: false,
       screenCaptureActive: false,
       exactAlarmsAllowed: false,
@@ -183,6 +203,84 @@ export async function cancelNativeAutomation(id: string): Promise<void> {
   try {
     await ZoyaAgent.cancelAutomation({ id });
   } catch {}
+}
+
+export async function setNativeVoiceAudioMode(active: boolean): Promise<void> {
+  if (!isNativeApp()) return;
+  try {
+    await ZoyaAgent.setVoiceAudioMode({ active });
+  } catch {}
+}
+
+export async function requestAndroidCallPermissions(): Promise<{
+  contactsGranted: boolean;
+  callPhoneGranted: boolean;
+}> {
+  if (!isNativeApp()) {
+    return { contactsGranted: false, callPhoneGranted: false };
+  }
+  try {
+    return await ZoyaAgent.requestCallPermissions();
+  } catch {
+    return { contactsGranted: false, callPhoneGranted: false };
+  }
+}
+
+export async function callAndroidContact(
+  query: string,
+  variants?: string[]
+): Promise<{
+  ok: boolean;
+  mode?: "call" | "dial";
+  contactName?: string;
+  phoneNumber?: string;
+  ambiguous?: boolean;
+  matches?: string[];
+  notFound?: boolean;
+  permissionDenied?: boolean;
+  error?: string;
+}> {
+  const cleanQuery = (query || "").trim();
+  if (!cleanQuery) {
+    return { ok: false, error: "कॉल करने के लिए नाम या नंबर बताएँ।" };
+  }
+
+  const cleanDigits = cleanQuery.replace(/[^\d+]/g, "");
+  const looksLikePhoneNumber =
+    /^[+\d][\d\s\-()]{5,}$/.test(cleanQuery) && cleanDigits.replace("+", "").length >= 6;
+
+  if (!isNativeApp()) {
+    if (looksLikePhoneNumber && typeof document !== "undefined") {
+      const a = document.createElement("a");
+      a.href = `tel:${cleanDigits}`;
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      return {
+        ok: true,
+        mode: "dial",
+        contactName: cleanQuery,
+        phoneNumber: cleanDigits,
+      };
+    }
+    return {
+      ok: false,
+      error: "फ़ोन कॉन्टैक्ट्स से नाम के ज़रिए ऑटो-कॉल करने के लिए Android APK का उपयोग करें।",
+    };
+  }
+
+  try {
+    return await ZoyaAgent.callContact({
+      query: cleanQuery,
+      variants: Array.isArray(variants) ? variants.filter(Boolean) : [],
+    });
+  } catch (e: any) {
+    return {
+      ok: false,
+      error: e?.message || "कॉल लगाने में समस्या आई।",
+    };
+  }
 }
 
 export async function executeNativeDeviceAction(

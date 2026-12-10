@@ -72,6 +72,25 @@ export function processCommand(
     };
   }
 
+  // Automatic phone call by contact name or number
+  const callMatch =
+    raw.match(/^(.+?)\s+(?:को|के\s+पास)\s+(?:फोन|फ़ोन|कॉल|call|phone)\s*(?:करो|लगाओ|लगा\s*दो|कर\s*दो|लगाइये|कीजिए)?$/i) ||
+    raw.match(/^(.+?)\s+(?:ko)\s+(?:call|phone)\s*(?:karo|lagao|kar\s*do|laga\s*do)?$/i) ||
+    raw.match(/^(?:call|phone|dial)\s+(?:to\s+)?(.+?)$/i) ||
+    raw.match(/^(?:फोन|फ़ोन|कॉल)\s+(?:करो|लगाओ|लगा\s*दो|कर\s*दो)\s+(.+?)$/i);
+  if (callMatch && callMatch[1]) {
+    const targetName = callMatch[1].trim().replace(/^(?:please|zoya|ज़ोया|ज़रा|ek\s+bar)\s+/i, "").trim();
+    if (targetName && !/^(whatsapp|youtube|spotify|google)$/i.test(targetName)) {
+      return {
+        matched: true,
+        customToolCall: {
+          name: "call_contact",
+          args: { contactName: targetName },
+        },
+      };
+    }
+  }
+
   // WhatsApp: always stage verification first
   const waMatch =
     raw.match(

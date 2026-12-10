@@ -14,15 +14,22 @@ A dark, neon-accented, installable Progressive Web App (PWA) and Android APK voi
 
 ## Features
 
-- **Real-Time Voice Companion:** Full-duplex 16kHz microphone capture & 24kHz PCM audio playback with voice activity detection and conversational barge-in.
+- **Real-Time Voice Companion + Voice Purification:** Full-duplex 16kHz microphone capture with multi-stage vocal isolation DSP (hardware `voiceIsolation` + Android `MODE_IN_COMMUNICATION` AEC, 135Hz high-pass / 4.5kHz low-pass vocal bandpass, adaptive noise-floor gate, and phone speaker echo shield) so Zoya hears only your voice and blocks ambient or phone speaker noise.
+- **Voice Contact Auto-Calling:** Speak any saved contact name (e.g. "पापा को फोन करो", "मम्मी को कॉल लगाओ", "Rahul ko call karo") and Zoya automatically looks up the phonebook contact (with Hindi-to-English transliteration & family alias matching) and places the call right away on Android APK.
 - **3D Atom Visualizer:** Reactive neon orb and orbital rings reflecting Idle, Listening, Replying, Speaking, and Reconnecting states.
 - **Voice Selection & Preview:** Choose between `Kore (मोहिनी)` and `Aoede (सुरीली)` with instant audio preview playback.
 - **Memory, Rules & Gaming Skills:** 7-day auto-expiring task memory, permanent spoken standing rules, unified chat & session log, and persistent game coaching/skill memory.
-- **Permissions, Camera & Android Automation:** Front/back camera voice control and native Capacitor 8 Android plugin (`ZoyaAgent`) for MediaProjection screen vision, Accessibility gestures, and exact AlarmManager scheduling.
+- **Permissions, Camera & Android Automation:** Front/back camera voice control and native Capacitor 8 Android plugin (`ZoyaAgent`) for MediaProjection screen vision, Accessibility gestures, contacts auto-calling, and exact AlarmManager scheduling.
 - **Topic & Script Focus:** Set custom conversation topics, roleplay scenarios, or notes that dynamically steer the active session.
 - **Voice Browser Actions:** Open YouTube, Spotify, Google Search, arbitrary websites, and stage two-step verified WhatsApp Web drafts.
 - **Session-Synced Video Background:** Upload a custom video wallpaper persisted locally and synchronized to active voice sessions.
 - **Automated Versioning & Live Updates:** Deterministic build metadata generation with one-click update detection in **Specification**.
+
+## Download Android APK (GitHub Releases)
+
+- **Latest Release Page:** [GitHub Releases — Latest](https://github.com/solankidhruv6970-arch/Ok/releases/latest)
+- **Signed Release (Publish) APK:** [Download `Your-Virtual-Companion-Zoya-Release.apk`](https://github.com/solankidhruv6970-arch/Ok/releases/download/latest/Your-Virtual-Companion-Zoya-Release.apk)
+- **Debug APK:** [Download `Your-Virtual-Companion-Zoya.apk`](https://github.com/solankidhruv6970-arch/Ok/releases/download/latest/Your-Virtual-Companion-Zoya.apk)
 
 ## Setup & Scripts
 
@@ -41,27 +48,20 @@ A dark, neon-accented, installable Progressive Web App (PWA) and Android APK voi
    ```
 5. Build APK locally (requires Android Studio / JDK 21 + Android SDK):
    ```bash
-   npm run apk:build
+   npm run apk:release
    ```
 
 ## GitHub Push & Automatic Cloud APK Build (GitHub Actions)
 
-This repository includes a preconfigured GitHub Actions workflow (`.github/workflows/build-apk.yml`) that builds `Your-Virtual-Companion-Zoya.apk` automatically in the cloud — no Android Studio installation required on your computer.
+This repository includes a preconfigured GitHub Actions workflow (`.github/workflows/build-apk.yml`) that builds and publishes `Your-Virtual-Companion-Zoya-Release.apk` and `Your-Virtual-Companion-Zoya.apk` automatically in the cloud — no Android Studio installation required on your computer.
 
-1. Create a new empty repository on [GitHub](https://github.com/new).
-2. Push this project to your GitHub repository:
+1. Push this project to your GitHub repository (`solankidhruv6970-arch/Ok`):
    ```bash
    git branch -M main
-   git remote add origin https://github.com/<YOUR_USERNAME>/<YOUR_REPO>.git
    git push -u origin main
    ```
-3. Open your GitHub repository → **Actions** tab → select the **Build Android APK** workflow run.
-4. Once complete, scroll down to **Artifacts** and download **Your-Virtual-Companion-Zoya-APK** (unzip and install `Your-Virtual-Companion-Zoya.apk` on your Android phone).
-5. *(Optional)* To attach the APK directly as a GitHub Release download, push a version tag:
-   ```bash
-   git tag v1.0.0
-   git push origin v1.0.0
-   ```
+2. Open your GitHub repository → **Actions** tab → select **Build Android APK** (or go straight to **Releases**).
+3. Download **`Your-Virtual-Companion-Zoya-Release.apk`** from **Releases (`latest`)** or **Actions → Artifacts** and install it on your Android phone.
 
 ### Configuring the Android APK After Install
 

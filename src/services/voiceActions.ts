@@ -4,7 +4,7 @@ export interface VoiceActionEvent {
   title: string;
   subtitle: string;
   url: string;
-  category: "youtube" | "spotify" | "search" | "website" | "whatsapp";
+  category: "youtube" | "spotify" | "search" | "website" | "whatsapp" | "call";
   recipientName?: string;
   phoneNumber?: string;
   messageText?: string;
@@ -410,6 +410,28 @@ export const VOICE_ACTION_DECLARATIONS = [
       required: ["gameName"],
     },
   },
+  {
+    name: "call_contact",
+    description:
+      "Immediately look up a contact by name or phone number in the user's phonebook and place a phone call automatically (e.g., 'पापा को फोन करो', 'मम्मी को कॉल लगाओ', 'Rahul ko call karo', 'Call Aman'). Always include English/Romanized transliterations and common aliases in searchVariants.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        contactName: {
+          type: "STRING",
+          description:
+            "The contact name or phone number spoken by the user (e.g., 'पापा', 'Papa', 'Rahul', '9876543210').",
+        },
+        searchVariants: {
+          type: "ARRAY",
+          items: { type: "STRING" },
+          description:
+            "Romanized English spellings and family aliases to match saved contacts accurately (e.g., for 'पापा' pass ['Papa', 'Dad', 'Father', 'Papa Ji']; for 'राहुल' pass ['Rahul']).",
+        },
+      },
+      required: ["contactName"],
+    },
+  },
 ];
 
 export const CLIENT_AGENT_TOOL_NAMES = new Set([
@@ -429,6 +451,7 @@ export const CLIENT_AGENT_TOOL_NAMES = new Set([
   "schedule_automation",
   "save_learned_skill",
   "record_game_skill",
+  "call_contact",
 ]);
 
 export const VOICE_ACTION_PROMPT_DIRECTIVE = `
@@ -455,7 +478,8 @@ export const VOICE_ACTION_PROMPT_DIRECTIVE = `
 5. SAFETY & SENSITIVE ACTIONS GUARDRAIL:
    - NEVER autonomously type, tap, or submit OTPs, passwords, PINs, CVVs, UPI transfers, or bank payments. Ask the user for explicit on-screen confirmation first.
 
-6. AUTOMATION SCHEDULING:
+6. AUTOMATION & AUTOMATIC PHONE CALLING:
+   - When user asks to call someone by name or number ("पापा को फोन करो", "मम्मी को कॉल लगाओ", "Rahul ko call karo", "Call Mom"), IMMEDIATELY call \`call_contact\` with \`contactName\` and helpful Romanized/alias \`searchVariants\`. Do NOT ask for confirmation — start the call automatically right away!
    - When user asks to schedule a timed message/task (e.g., "सुबह 9 बजे संदेश भेजना है"), call \`schedule_automation\`.
 
 7. NATURAL REPLY:

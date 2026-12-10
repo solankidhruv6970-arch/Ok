@@ -10,11 +10,14 @@ import {
   SwitchCamera,
   ExternalLink,
   RefreshCw,
+  PhoneCall,
+  AudioWaveform,
 } from "lucide-react";
 import { NativePermissionStatus, PermissionSettings } from "../types";
 import {
   getNativePermissionStatus,
   openAndroidAccessibilitySettings,
+  requestAndroidCallPermissions,
   requestAndroidScreenCapture,
   stopAndroidScreenCapture,
 } from "../services/nativeAgent";
@@ -141,10 +144,55 @@ export default function PermissionsModal({
     }
   };
 
+  const handleToggleVoicePurification = () => {
+    setNotice("");
+    const current = permissions.voicePurification !== false;
+    onChangePermissions({ ...permissions, voicePurification: !current });
+  };
+
+  const handleToggleCallPermissions = async () => {
+    setNotice("");
+    if (!native) {
+      setNotice("कॉन्टैक्ट नाम से ऑटो-कॉल करने की अनुमति केवल Android APK में चलती है।");
+      return;
+    }
+    const res = await requestAndroidCallPermissions();
+    if (!res.contactsGranted || !res.callPhoneGranted) {
+      setNotice("कृपया Android सिस्टम प्रॉम्प्ट में Contacts और Phone दोनों की अनुमति Allow करें।");
+    }
+    await refreshStatus();
+  };
+
   const screenOn = native ? Boolean(nativeStatus?.screenCaptureActive ?? permissions.screenVision) : false;
   const touchOn = native ? Boolean(nativeStatus?.accessibilityEnabled ?? permissions.touchControl) : false;
+  const voicePurifyOn = permissions.voicePurification !== false;
+  const callGranted = native
+    ? Boolean(nativeStatus?.contactsGranted && nativeStatus?.callPhoneGranted)
+    : false;
 
   const rows = [
+    {
+      id: "voicePurification",
+      title: "वॉयस प्यूरिफिकेशन",
+      desc: "आसपास की नॉइज़, हवा/पंखे की आवाज़ और फ़ोन के स्पीकर की गूँज हटाकर केवल आपकी आवाज़ सुनना",
+      icon: <AudioWaveform size={18} className="text-cyan-400" />,
+      checked: voicePurifyOn,
+      requiresSystem: false,
+      disabled: false,
+      onClick: handleToggleVoicePurification,
+    },
+    {
+      id: "callContacts",
+      title: "कॉल और कॉन्टैक्ट्स",
+      desc: native
+        ? "नाम बोलकर सीधे फ़ोन कॉल लगाने की अनुमति (READ_CONTACTS + CALL_PHONE)"
+        : "केवल Android APK में उपलब्ध (वेब पर उपलब्ध नहीं)",
+      icon: <PhoneCall size={18} className="text-emerald-400" />,
+      checked: callGranted,
+      requiresSystem: native,
+      disabled: !native,
+      onClick: handleToggleCallPermissions,
+    },
     {
       id: "screenVision",
       title: "स्क्रीन देखना",

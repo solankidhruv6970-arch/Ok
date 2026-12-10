@@ -40,6 +40,7 @@ import VoiceActionOverlay from "./components/VoiceActionOverlay";
 import {
   VoiceActionEvent,
   PendingWhatsAppVerification,
+  CLIENT_AGENT_TOOL_NAMES,
   executeVoiceToolCall,
   launchExternalUrl,
 } from "./services/voiceActions";
@@ -50,6 +51,7 @@ import {
   clearAllMemories,
   createSessionLog,
   loadPermissionPrefs,
+  loadStandingRules,
   refineSkillsDaily,
   removeStandingRuleByKeyword,
   saveLearnedSkill,
@@ -58,6 +60,7 @@ import {
   upsertGamingSkill,
 } from "./services/memoryService";
 import {
+  callAndroidContact,
   captureAndroidScreenFrame,
   executeNativeDeviceAction,
   scheduleNativeAutomation,
@@ -211,8 +214,9 @@ CRITICAL HUMAN-LIKE RULES:
     if (liveSessionRef.current) {
       liveSessionRef.current.isMuted = isMuted;
       liveSessionRef.current.volume = volume;
+      liveSessionRef.current.voicePurificationEnabled = permissions.voicePurification !== false;
     }
-  }, [isMuted, volume]);
+  }, [isMuted, volume, permissions.voicePurification]);
 
   const [showTextInput, setShowTextInput] = useState(false);
   const [textInput, setTextInput] = useState("");
@@ -364,7 +368,8 @@ CRITICAL HUMAN-LIKE RULES:
   }, [isSessionActive, permissions.screenVision, screenWatchEnabled]);
 
   const triggerVoiceAction = useCallback((action: VoiceActionEvent) => {
-    const autoLaunched = launchExternalUrl(action.url);
+    const autoLaunched =
+      action.autoLaunched === true ? true : launchExternalUrl(action.url);
     setActiveAction({ ...action, autoLaunched });
 
     if (actionDismissTimerRef.current) {
@@ -595,6 +600,70 @@ CRITICAL HUMAN-LIKE RULES:
         };
       }
 
+      if (call.name === "call_contact") {
+        const contactName = String(args.contactName || args.name || args.query || "").trim();
+        const searchVariants = Array.isArray(args.searchVariants)
+          ? args.searchVariants.map(String)
+          : [];
+
+        if (!contactName) {
+          return { status: "error", message: "किसे कॉल करना है, कृपया नाम या नंबर बताएँ।" };
+        }
+
+        // Check if user previously saved a contact number inside a permanent standing rule
+        const rules = loadStandingRules();
+        const lowerTarget = contactName.toLowerCase();
+        let queryToCall = contactName;
+        for (const rule of rules) {
+          const lowerRule = rule.text.toLowerCase();
+          if (
+            lowerRule.includes(lowerTarget) ||
+            searchVariants.some((v) => v && lowerRule.includes(v.toLowerCase()))
+          ) {
+            const numMatch = rule.text.match(/(\+?\d[\d\s\-]{7,15}\d)/);
+            if (numMatch && numMatch[1]) {
+              queryToCall = numMatch[1].replace(/[^\d+]/g, "");
+              break;
+            }
+          }
+        }
+
+        // Pause Zoya's audio before starting phone call so call audio stays clear
+        if (liveSessionRef.current) {
+          liveSessionRef.current.stopPlayback();
+        }
+
+        const callRes = await callAndroidContact(queryToCall, searchVariants);
+        if (callRes.ok && callRes.phoneNumber) {
+          const displayTarget = callRes.contactName || contactName;
+          triggerVoiceAction({
+            id: `${Date.now()}-call`,
+            toolName: "call_contact",
+            title: `कॉल: ${displayTarget}`,
+            subtitle: `${callRes.phoneNumber} (${callRes.mode === "dial" ? "डायलर खुला" : "कॉल लग रही है"})`,
+            url: `tel:${callRes.phoneNumber.replace(/[^\d+*#]/g, "")}`,
+            category: "call",
+            recipientName: displayTarget,
+            phoneNumber: callRes.phoneNumber,
+            autoLaunched: true,
+            timestamp: Date.now(),
+          });
+          return {
+            status: "success",
+            contactName: displayTarget,
+            phoneNumber: callRes.phoneNumber,
+            mode: callRes.mode || "call",
+            message: `${displayTarget} (${callRes.phoneNumber}) को कॉल लगा दी गई है।`,
+          };
+        }
+
+        return {
+          status: callRes.ambiguous ? "ambiguous" : "error",
+          matches: callRes.matches,
+          message: callRes.error || "कॉल नहीं लग पाई।",
+        };
+      }
+
       // Native Android Device Actions (open_app, device_tap, device_swipe, device_scroll, device_type, device_global_action)
       const nativeResult = await executeNativeDeviceAction(
         call.name,
@@ -625,7 +694,7 @@ CRITICAL HUMAN-LIKE RULES:
         message: nativeResult.message,
       };
     },
-    [stopCameraStream]
+    [stopCameraStream, triggerVoiceAction]
   );
 
   // Sync optional background video with active session
@@ -845,26 +914,7 @@ CRITICAL HUMAN-LIKE RULES:
 
         if (chatResult.functionCalls.length > 0) {
           for (const call of chatResult.functionCalls) {
-            if (
-              [
-                "save_standing_rule",
-                "remove_standing_rule",
-                "save_task_memory",
-                "clear_chat_history",
-                "control_camera",
-                "capture_screen_now",
-                "toggle_screen_watch",
-                "open_app",
-                "device_tap",
-                "device_swipe",
-                "device_scroll",
-                "device_type",
-                "device_global_action",
-                "schedule_automation",
-                "save_learned_skill",
-                "record_game_skill",
-              ].includes(call.name)
-            ) {
+            if (CLIENT_AGENT_TOOL_NAMES.has(call.name)) {
               const res = await handleAgentToolCall(call);
               if (res?.message) fallbackActionReply = String(res.message);
             } else {
@@ -977,6 +1027,7 @@ CRITICAL HUMAN-LIKE RULES:
       const session = new LiveSessionManager(config);
       session.isMuted = isMuted;
       session.volume = volume;
+      session.voicePurificationEnabled = permissionsRef.current.voicePurification !== false;
       liveSessionRef.current = session;
 
       session.onStateChange = (state) => {

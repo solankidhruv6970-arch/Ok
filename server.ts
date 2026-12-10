@@ -667,10 +667,10 @@ wss.on("connection", (clientWs: WebSocket) => {
               realtimeInputConfig: {
                 automaticActivityDetection: {
                   disabled: false,
-                  startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH,
+                  startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
                   endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH,
-                  silenceDurationMs: 250,
-                  prefixPaddingMs: 80,
+                  silenceDurationMs: 360,
+                  prefixPaddingMs: 140,
                 },
                 activityHandling: ActivityHandling.START_OF_ACTIVITY_INTERRUPTS,
               },
